@@ -1,0 +1,22 @@
+{
+  "identifier": "remoto",
+  "description": "App instalado: a tela vem do backend Django em http://127.0.0.1:8765, que o Tauri trata como origem REMOTA e, sem esta capability, barra todo IPC (diálogo de salvar, save_file, janelas-espelho). Mesmas permissões da origem local, menos start_backend — quem sobe o backend é a página bootstrap, que é local.",
+  "windows": [
+    "main",
+    "cogs-espelho",
+    "custos-entrada-espelho"
+  ],
+  "remote": {
+    "urls": ["http://127.0.0.1:8765/*"]
+  },
+  "permissions": [
+    "core:default",
+    "dialog:default",
+    "core:webview:allow-create-webview-window",
+    "core:window:allow-close",
+    "core:window:allow-set-focus",
+    "core:webview:allow-set-webview-zoom",
+    "allow-save-file",
+    "allow-print-pdf"
+  ]
+}

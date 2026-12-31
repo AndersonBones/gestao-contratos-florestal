@@ -1,0 +1,1 @@
+{% if a.situacao == "CONFIRMADO" %}<span class="selo selo-green">Confirmado</span>{% elif a.situacao == "PENDENTE" %}<span class="selo selo-amber" title="{{ a.motivos_texto }}">Aguardando aprovação</span>{% elif a.situacao == "APROVADO" %}<span class="selo selo-blue">Aprovado</span>{% else %}<span class="selo selo-red">Reprovado</span>{% endif %}

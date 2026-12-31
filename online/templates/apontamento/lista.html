@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% load formato %}
+{% block titulo %}{{ titulo }}{% endblock %}
+{% block conteudo %}
+<h1>{{ titulo }}</h1>
+{% include "apontamento/_abas.html" with aba="apontados" %}
+<p class="muted pequeno" style="margin-top:-6px">{{ ajuda }}</p>
+
+<form class="filtros" method="get">
+  <label for="dia">Dia</label>
+  <input type="date" name="dia" id="dia" value="{{ dia }}" max="{{ hoje }}" onchange="this.form.submit()">
+  <select name="situacao" onchange="this.form.submit()" aria-label="Situação">
+    <option value="">Situação: todas</option>
+    {% for k, r in situacoes %}<option value="{{ k }}" {% if situacao == k %}selected{% endif %}>{{ r }}</option>{% endfor %}
+  </select>
+  <a class="btn" href="?dia={{ hoje }}{% if situacao %}&situacao={{ situacao }}{% endif %}">Hoje</a>
+  {% if dia or situacao %}<a class="btn" href="?">Limpar</a>{% endif %}
+  <noscript><button class="btn" type="submit">Filtrar</button></noscript>
+</form>
+
+<div class="muted pequeno" style="margin-bottom:6px">{{ pagina.paginator.count }} apontamento(s){% if dia %} em {{ dia|slice:"8:10" }}/{{ dia|slice:"5:7" }}/{{ dia|slice:":4" }}{% endif %}</div>
+{% include "apontamento/_tabela.html" %}
+{% include "apontamento/_paginacao.html" %}
+{% endblock %}

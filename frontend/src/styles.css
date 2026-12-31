@@ -1,0 +1,770 @@
+/* ── Reset & base ─────────────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg:          #ffffff;
+  --bg2:         #f5f5f3;
+  --bg3:         #eeecea;
+  --border:      rgba(0,0,0,.10);
+  --border2:     rgba(0,0,0,.18);
+  --text:        #1a1a19;
+  --text2:       #5C6062;
+  /* #A1A5A7 da' 2,5:1 sobre branco: serve de borda, nao de texto. O terciario
+     e' ele escurecido ate' passar 4,5:1. */
+  --text3:       #747778;
+  /* Usados em JS (analises, romaneios, zsd033n, projecoes) e nunca definidos
+     ate' agora — caiam em cor herdada e input transparente. */
+  --text1:       var(--text);
+  --bg1:         var(--bg);
+  --card-bg:     var(--bg);
+  --font-mono:   'SF Mono', 'Fira Code', 'Cascadia Code', Consolas, monospace;
+
+  /* ── Paleta da marca FS ──────────────────────────────────────────────────
+     Os dez tons da identidade. Espelham core/services/tema.py, que pinta os
+     relatorios — core/tests.py::PaletaUnicaTests falha se um lado mudar sem o
+     outro. Nao use estes tokens direto em componente: use os semanticos
+     abaixo, que dizem o PAPEL da cor. */
+  --fs-verde-medio:  #1B7754;
+  --fs-verde-escuro: #103B39;
+  --fs-verde-agua:   #57BDA3;
+  --fs-verde-folha:  #79AC2B;
+  --fs-verde-claro:  #8BDB70;
+  --fs-amarelo:      #F7D21E;
+  --fs-terra:        #8E7446;
+  --fs-cinza-escuro: #5C6062;
+  --fs-cinza-claro:  #A1A5A7;
+  --fs-creme:        #FAFFEB;
+
+  /* ── Papeis ──────────────────────────────────────────────────────────────
+     --on-primary existe porque texto sobre a primaria muda de cor entre os
+     temas: branco sobre o verde-medio (5,5:1) no claro, verde-escuro sobre o
+     verde-agua (5,5:1) no escuro. Sem o token, um dos dois ficaria ilegivel. */
+  --primary:       var(--fs-verde-medio);
+  --primary-dark:  var(--fs-verde-escuro);
+  --primary-soft:  #DFECE7;
+  --primary-mid:   #AFCFC3;
+  --on-primary:    #ffffff;
+  --accent:        var(--fs-verde-agua);
+  --surface-tint:  var(--fs-creme);
+
+  /* Nomes antigos viram apelidos dos papeis: o app inteiro le --blue/--green/
+     --amber em dezenas de lugares, e renomear tudo de uma vez seria risco sem
+     ganho. Quem escrever codigo novo usa os semanticos acima. */
+  --blue:        var(--primary);
+  --blue-light:  var(--primary-soft);
+  --blue-mid:    var(--primary-mid);
+  /* Sucesso NAO e' o verde-folha puro: #79AC2B da' 2,7:1 sobre branco e falha
+     como texto. O folha fica para preenchimento (--success-fill); o token de
+     texto e' ele escurecido. */
+  --green:       #4C7A1F;
+  --success-fill: var(--fs-verde-folha);
+  --green-light: #EAF8E5;
+  /* Vermelho de sistema: a paleta da FS nao tem um, e volume negativo precisa
+     saltar. Tijolo dessaturado, que convive com o terra e os verdes. */
+  --red:         #A32D2D;
+  --red-light:   #FCEBEB;
+  /* Aviso: o terra puro (#8E7446) da' 4,44:1 — passa raspando e falha. Aqui vai
+     escurecido; o terra puro fica no --fs-terra para preenchimento. */
+  --amber:       #7D653C;
+  --amber-light: #FDF6D2;
+  --radius:      8px;
+  --radius-lg:   12px;
+  /* Tokens que eram hex fixo espalhado pelo arquivo (badges/toast/hover) —
+     viram var pra poder ter contraparte dark, sem mudar nenhum visual hoje. */
+  --badge-blue-text:     #14563C;
+  --badge-green-text:    #3A5F14;
+  --badge-amber-text:    #5E4B2C;
+  --badge-red-text:      #791F1F;
+  --badge-gray-text:     #444441;
+  --toast-success-text:  #14563C;
+  --toast-success-border:var(--fs-verde-agua);
+  --toast-error-border:  #F09595;
+  --btn-primary-hover:   var(--primary-dark);
+  --shadow:              rgba(0,0,0,.12);
+  --overlay:             rgba(0,0,0,.35);
+  --badge-purple-bg:     #F3F0FF;
+  --badge-purple-text:   #5B21B6;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+  font-size: 13px;
+  color: var(--text);
+  background: var(--bg2);
+}
+
+/* ── Dark theme ───────────────────────────────────────────────────────────
+   Ativado via [data-theme="dark"] no <html> (ver _initThemeToggle em
+   app.js) — nunca por prefers-color-scheme direto, pra o toggle manual
+   sempre vencer a preferência do SO. Todo o resto do CSS já lê só as vars
+   acima, então trocar os valores aqui é suficiente para o app inteiro. */
+html[data-theme="dark"] {
+  --bg:          #1a1a1a;
+  --bg2:         #242424;
+  --bg3:         #2e2e2c;
+  --border:      rgba(255,255,255,.10);
+  --border2:     rgba(255,255,255,.18);
+  --text:        #ECEAE7;
+  --text2:       #ADABA8;
+  --text3:       #8B8F91;
+  --text1:       var(--text);
+  --bg1:         var(--bg);
+  --card-bg:     var(--bg);
+
+  /* No escuro a primaria clareia: o verde-medio sobre fundo escuro fica
+     abafado, e o verde-agua da' 7,7:1 sobre #1a1a1a. Por isso --on-primary
+     inverte aqui — texto escuro sobre a primaria clara. */
+  --primary:       var(--fs-verde-agua);
+  --primary-dark:  #79CAB5;
+  --primary-soft:  #16332A;
+  --primary-mid:   #245A4A;
+  --on-primary:    var(--fs-verde-escuro);
+  --accent:        var(--fs-verde-claro);
+  --surface-tint:  #22261C;
+
+  --blue:        var(--primary);
+  --blue-light:  var(--primary-soft);
+  --blue-mid:    var(--primary-mid);
+  --green:       var(--fs-verde-claro);
+  --success-fill: var(--fs-verde-folha);
+  --green-light: #1D3B26;
+  --red:         #E0726B;
+  --red-light:   #4A2323;
+  --amber:       var(--fs-amarelo);
+  --amber-light: #4A3714;
+  --badge-blue-text:     #8FD8C4;
+  --badge-green-text:    #B6E89C;
+  --badge-amber-text:    #F0D46A;
+  --badge-red-text:      #F0A8A2;
+  --badge-gray-text:     #C7C5C2;
+  --toast-success-text:  #A8E8C6;
+  --toast-success-border:#2E7A5C;
+  --toast-error-border:  #7A3A38;
+  --btn-primary-hover:   var(--primary-dark);
+  --shadow:              rgba(0,0,0,.4);
+  --overlay:             rgba(0,0,0,.55);
+  --badge-purple-bg:     #372B54;
+  --badge-purple-text:   #D3C4F7;
+}
+
+/* --zoom-css só é usado quando o zoom nativo da janela não está disponível
+   (navegador comum): o `zoom` no <html> também encolhe o 100vh. */
+body { height: calc(100vh / var(--zoom-css, 1)); overflow: hidden; }
+
+/* ── Layout ───────────────────────────────────────────────────────────── */
+#app { display: flex; height: calc(100vh / var(--zoom-css, 1)); }
+
+.sidebar {
+  width: 210px;
+  background: var(--bg);
+  border-right: 0.5px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  transition: width .15s ease;
+}
+.sidebar.collapsed {
+  width: 0;
+  border-right: none;
+}
+
+.sidebar-logo {
+  padding: 16px 14px 14px;
+  border-bottom: 0.5px solid var(--border);
+  margin-bottom: 6px;
+}
+/* max-width e nao width fixa: a altura manda e a largura acompanha a
+   proporcao real do arquivo, entao trocar o PNG nao deforma a marca. */
+.sidebar-logo img  { height: 26px; max-width: 100%; display: block;
+                     margin-bottom: 8px; }
+.sidebar-logo p    { font-weight: 600; font-size: 14px; }
+.sidebar-logo span { font-size: 11px; color: var(--text3); }
+
+.nav-section {
+  padding: 10px 14px 4px;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--text);
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+  user-select: none;
+}
+.nav-section::after {
+  content: "▾";
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text2);
+  line-height: 1;
+  transition: transform .15s ease;
+}
+.nav-section.collapsed::after { transform: rotate(-90deg); }
+
+/* Subgrupo dentro de uma .nav-section (ex.: "COGS" dentro de "Dados") --
+   mesmo tratamento visual, só indentado, pra ler como filho da seção
+   acima, não como uma seção nova no mesmo nível. */
+.nav-subsection {
+  padding: 8px 14px 3px 24px;
+  font-size: 9px;
+  font-weight: 700;
+  color: var(--text);
+  text-transform: uppercase;
+  letter-spacing: .05em;
+}
+.nav-item-sub { margin-left: 14px; }
+
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  margin: 1px 6px;
+  border-radius: 6px;
+  cursor: pointer;
+  color: var(--text2);
+  text-decoration: none;
+  transition: background .12s;
+  font-size: 13px;
+}
+.nav-item:hover    { background: var(--bg2); }
+.nav-item.active   { background: var(--bg2); color: var(--text); font-weight: 500; }
+
+/* Itens escondidos por uma .nav-section recolhida (ver _aplicarColapsoSecao
+   em app.js) — separado do display inline usado por _aplicarSidebarPorAcesso
+   (permissão) pra um nunca sobrescrever o outro: permissão usa style.display,
+   recolher usa esta classe. Precisa vir DEPOIS de .nav-item/.nav-subsection
+   acima — mesma especificidade (uma classe), então quem vem por último no
+   arquivo vence; antes disso o display:flex do .nav-item sempre ganhava e a
+   classe não tinha efeito nenhum. */
+.nav-hidden-collapse { display: none; }
+.nav-dot {
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: var(--border2);
+  flex-shrink: 0;
+}
+.nav-item.active .nav-dot { background: var(--blue); }
+
+.sidebar-footer {
+  margin-top: auto;
+  padding: 12px 14px;
+  border-top: 0.5px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--text3);
+}
+.status-dot {
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  background: var(--border2);
+  flex-shrink: 0;
+}
+.status-dot.ok   { background: var(--success-fill); }
+.status-dot.fail { background: var(--red); }
+.status-dot.warn { background: var(--amber); }
+.status-dot.run  { background: var(--blue); animation: suite-pulso 1.2s ease-in-out infinite; }
+@keyframes suite-pulso { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .35; transform: scale(1.5); } }
+
+/* Indicador da suíte de atualização das bases no rodapé do menu
+   (frontend/src/lib/indicador_suite.js) — visível em qualquer tela. */
+#suite-status, #operacao-status { display: none; cursor: pointer; border: 1px solid var(--border); border-radius: 6px; padding: 5px 8px; }
+#suite-status:hover, #operacao-status:hover { background: var(--bg2); }
+#suite-status.rodando, #operacao-status.rodando { border-color: var(--blue); }
+#operacao-status.fila { border-color: var(--amber); }
+#suite-status .suite-linha1, #operacao-status .suite-linha1 { display: flex; align-items: center; gap: 6px; color: var(--text); font-size: 11px; }
+#suite-status .suite-linha2, #operacao-status .suite-linha2 { font-size: 10px; color: var(--text2); margin: 2px 0 0 13px; }
+.status-dot.fila { background: var(--amber); animation: suite-pulso 1.2s ease-in-out infinite; }
+/* "Dados novos disponíveis" no topo da tela (app.js::_avisarDadosNovos). */
+.aviso-dados-novos { display: flex; align-items: center; gap: 10px; padding: 6px 14px; font-size: 12px;
+  background: var(--blue-light, #E8F0FE); color: var(--text); border-bottom: 1px solid var(--border); }
+
+.main { position: relative; flex: 1; overflow: hidden; display: flex; flex-direction: column; }
+
+.sidebar-toggle-btn {
+  position: absolute;
+  top: 10px;
+  left: 6px;
+  z-index: 20;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--bg);
+  border: 0.5px solid var(--border2);
+  color: var(--text2);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  box-shadow: 0 1px 3px var(--shadow);
+  transition: left .15s ease;
+}
+.sidebar-toggle-btn:hover { background: var(--bg2); color: var(--text); }
+.sidebar-toggle-icon {
+  display: inline-block;
+  font-size: 12px;
+  line-height: 1;
+  transition: transform .15s ease;
+}
+.sidebar.collapsed ~ .main .sidebar-toggle-icon { transform: rotate(180deg); }
+
+.theme-toggle-btn {
+  position: absolute;
+  top: 10px;
+  right: 14px;
+  z-index: 20;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--bg);
+  border: 0.5px solid var(--border2);
+  color: var(--text2);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  font-size: 13px;
+  line-height: 1;
+  box-shadow: 0 1px 3px var(--shadow);
+}
+.theme-toggle-btn:hover { background: var(--bg2); }
+
+/* Zoom do app — à esquerda do botão de tema */
+.zoom-ctrl {
+  position: absolute;
+  top: 10px;
+  right: 48px;
+  z-index: 20;
+  height: 26px;
+  display: flex;
+  align-items: stretch;
+  border-radius: 13px;
+  background: var(--bg);
+  border: 0.5px solid var(--border2);
+  box-shadow: 0 1px 3px var(--shadow);
+  overflow: hidden;
+}
+.zoom-ctrl button {
+  background: none;
+  border: 0;
+  color: var(--text2);
+  cursor: pointer;
+  padding: 0 9px;
+  font-size: 13px;
+  line-height: 1;
+}
+.zoom-ctrl button:hover { background: var(--bg2); color: var(--text); }
+.zoom-ctrl #zoom-val {
+  min-width: 42px;
+  padding: 0 4px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+#screen-root { flex: 1; overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
+.tab-content  { flex: 1; overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
+
+/* ── Tab bar ─────────────────────────────────────────────────────────── */
+#tab-bar {
+  height: 33px; flex-shrink: 0;
+  display: flex; align-items: stretch;
+  background: var(--bg2);
+  border-bottom: 0.5px solid var(--border);
+  overflow-x: auto; overflow-y: hidden;
+  scrollbar-width: none;
+  padding-left: 32px;
+  padding-right: 160px; /* zoom + tema ficam por cima, à direita */
+}
+#tab-bar::-webkit-scrollbar { display: none; }
+.tab-item {
+  display: flex; align-items: center; gap: 6px;
+  padding: 0 10px 0 12px;
+  font-size: 11.5px; white-space: nowrap;
+  cursor: pointer; flex-shrink: 0;
+  border-right: 0.5px solid var(--border);
+  color: var(--text2);
+  user-select: none;
+}
+.tab-item:hover { background: var(--bg); }
+.tab-item.active {
+  background: var(--bg); color: var(--text);
+  border-bottom: 2px solid var(--blue);
+  margin-bottom: -1px;
+}
+.tab-close {
+  background: none; border: none; cursor: pointer;
+  font-size: 14px; color: var(--text3); padding: 0;
+  line-height: 1; width: 16px; height: 16px;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 3px;
+}
+.tab-close:hover { background: var(--border); color: var(--red); }
+.tab-new-btn {
+  padding: 0 12px; background: none; border: none;
+  font-size: 18px; cursor: pointer; color: var(--text3);
+  flex-shrink: 0; display: flex; align-items: center;
+}
+.tab-new-btn:hover { color: var(--blue); }
+
+/* ── Top bar ──────────────────────────────────────────────────────────── */
+.topbar {
+  min-height: 48px;
+  border-bottom: 0.5px solid var(--border);
+  display: flex;
+  align-items: center;
+  padding: 0 14px 0 20px;
+  gap: 10px;
+  background: var(--bg);
+  flex-shrink: 0;
+  flex-wrap: wrap;
+}
+.topbar h2 { font-size: 15px; font-weight: 500; flex: 1; }
+.topbar-wrap { min-height: 48px; height: auto; }
+
+/* ── Content ──────────────────────────────────────────────────────────── */
+.content { flex: 1; overflow-y: auto; padding: 18px 20px; min-height: 0; max-height: 100%; }
+
+/* ── Cards ────────────────────────────────────────────────────────────── */
+.card {
+  background: var(--bg);
+  border: 0.5px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 16px;
+  margin-bottom: 12px;
+}
+.card-title {
+  font-weight: 500;
+  font-size: 13px;
+  margin-bottom: 12px;
+  color: var(--text);
+}
+
+/* ── Tables ───────────────────────────────────────────────────────────── */
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 12px; }
+th {
+  text-align: left;
+  padding: 8px 10px;
+  font-weight: 500;
+  color: var(--text2);
+  border-bottom: 0.5px solid var(--border);
+  white-space: nowrap;
+}
+td {
+  padding: 8px 10px;
+  border-bottom: 0.5px solid var(--border);
+  color: var(--text);
+}
+td[style*="text-align:right"] {
+  font-size: 13px;
+  font-weight: 700;
+}
+tr:last-child td { border-bottom: none; }
+tbody tr:hover td { background: var(--bg2); }
+.td-actions { display: flex; gap: 6px; }
+
+.tbl-compact th, .tbl-compact td { padding: 3px 8px; }
+.tbl-compact { font-size: 11px; }
+.tbl-compact td[style*="text-align:right"] { font-size: 11px; font-weight: 600; }
+
+/* ── Buttons ──────────────────────────────────────────────────────────── */
+.btn {
+  padding: 6px 14px;
+  border-radius: 6px;
+  border: 0.5px solid var(--border2);
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+  font-size: 12px;
+  transition: background .12s;
+}
+.btn:hover          { background: var(--bg2); }
+.btn-primary        { background: var(--blue); border-color: var(--blue); color: var(--on-primary); }
+.btn-primary:hover  { background: var(--btn-primary-hover); }
+.btn-danger         { color: var(--red); border-color: color-mix(in srgb, var(--red) 30%, transparent); }
+.btn-danger:hover   { background: var(--red-light); }
+.btn-sm             { padding: 3px 10px; font-size: 11px; }
+.btn-icon           { padding: 4px 8px; font-size: 14px; line-height: 1; border-radius: 4px; }
+
+/* ── Badges ───────────────────────────────────────────────────────────── */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 500;
+}
+.badge-blue   { background: var(--blue-light);  color: var(--badge-blue-text); }
+.badge-green  { background: var(--green-light); color: var(--badge-green-text); }
+.badge-amber  { background: var(--amber-light); color: var(--badge-amber-text); }
+.badge-gray   { background: var(--bg3);         color: var(--badge-gray-text); }
+.badge-red    { background: var(--red-light);   color: var(--badge-red-text); }
+
+/* ── Forms ────────────────────────────────────────────────────────────── */
+.form-grid   { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.form-group  { display: flex; flex-direction: column; gap: 4px; }
+.form-group.full { grid-column: 1 / -1; }
+.form-label  { font-size: 11px; font-weight: 500; color: var(--text2); }
+.form-label .req { color: var(--red); margin-left: 2px; }
+
+input[type="text"],
+input[type="number"],
+input[type="date"],
+select,
+textarea {
+  height: 32px;
+  padding: 0 10px;
+  border: 0.5px solid var(--border2);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 13px;
+  font-family: inherit;
+  outline: none;
+  transition: border-color .12s;
+}
+input:focus, select:focus, textarea:focus {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 18%, transparent);
+}
+textarea { height: auto; padding: 8px 10px; resize: vertical; min-height: 60px; }
+input.err, select.err { border-color: var(--red); }
+
+.checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.checkbox-row input[type="checkbox"] { width: 15px; height: 15px; cursor: pointer; }
+
+.form-section {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text3);
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  margin: 4px 0 0;
+  padding-bottom: 6px;
+  border-bottom: 0.5px solid var(--border);
+  grid-column: 1 / -1;
+}
+
+/* ── Modal ────────────────────────────────────────────────────────────── */
+.modal-overlay {
+  position: fixed; inset: 0;
+  background: var(--overlay);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+}
+.modal-overlay.hidden { display: none; }
+.modal-box {
+  background: var(--bg);
+  border-radius: var(--radius-lg);
+  border: 0.5px solid var(--border);
+  width: 640px;
+  max-width: 95vw;
+  max-height: 88vh;
+  overflow-y: auto;
+  padding: 24px;
+  box-sizing: border-box;
+}
+.modal-header {
+  display: flex;
+  align-items: center;
+  padding: 16px 20px 12px;
+  border-bottom: 0.5px solid var(--border);
+  gap: 10px;
+}
+.modal-header h3 { font-size: 15px; font-weight: 500; flex: 1; }
+.modal-body   { padding: 18px 20px; }
+.modal-footer {
+  padding: 12px 20px;
+  border-top: 0.5px solid var(--border);
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* ── Toast ────────────────────────────────────────────────────────────── */
+.toast {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  padding: 10px 18px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  z-index: 200;
+  transition: opacity .3s;
+  pointer-events: none;
+}
+.toast.hidden   { opacity: 0; }
+.toast.success  { background: var(--green-light); color: var(--toast-success-text); border: 0.5px solid var(--toast-success-border); }
+.toast.error    { background: var(--red-light);   color: var(--red); border: 0.5px solid var(--toast-error-border); }
+.toast.info     { background: var(--blue-light);  color: var(--badge-blue-text);   border: 0.5px solid var(--blue-mid); }
+
+/* Print do Recebimento Diário em PDF VETORIAL (gestao_contratos.js::_gcRecebimentoPrint):
+   a cópia do relatório fica fora da tela e, na mídia de impressão, é a única coisa
+   visível — o WebView2 imprime a janela em PDF (print_pdf em src-tauri/src/lib.rs). */
+#rd-impressao { position: absolute; left: -100000px; top: 0; width: max-content; background: var(--bg); }
+@media print {
+  html.rd-imprimindo, html.rd-imprimindo body {
+    height: auto !important; overflow: visible !important; background: var(--bg) !important;
+  }
+  html.rd-imprimindo body > *:not(#rd-impressao) { display: none !important; }
+  html.rd-imprimindo #rd-impressao { position: static; left: auto; }
+  html.rd-imprimindo #rd-impressao, html.rd-imprimindo #rd-impressao * {
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  }
+}
+
+/* Modo offline (banco de rede fora do ar) — faixa fixa no topo, ver api.js::_atualizarAvisoOffline */
+.aviso-offline {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 10000;
+  padding: 6px 16px; text-align: center; font-size: 12px; font-weight: 600;
+  background: var(--amber-light); color: var(--amber);
+  border-bottom: 1px solid var(--amber);
+}
+
+/* ── Filtros ──────────────────────────────────────────────────────────── */
+.filter-bar {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+.filter-bar input, .filter-bar select { height: 30px; font-size: 12px; }
+.filter-bar input { width: 220px; }
+
+/* ── Misc ─────────────────────────────────────────────────────────────── */
+.text-muted   { color: var(--text3); }
+.text-link    { color: var(--blue); cursor: pointer; text-decoration: underline; }
+.empty-state  { text-align: center; padding: 40px 20px; color: var(--text3); font-size: 13px; }
+.loading      { text-align: center; padding: 40px; color: var(--text3); }
+hr.divider    { border: none; border-top: 0.5px solid var(--border); margin: 12px 0; }
+
+.metric-row { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 8px; margin-bottom: 12px; }
+.metric {
+  background: var(--bg2);
+  border-radius: var(--radius);
+  padding: 10px 12px;
+}
+.metric-label { font-size: 11px; color: var(--text3); margin-bottom: 3px; }
+.metric-value { font-size: 18px; font-weight: 600; }
+.metric-sub   { font-size: 11px; color: var(--text3); margin-top: 2px; }
+
+/* ── Tabela do detalhe por elemento ───────────────────────────────────── */
+/* NÃO confundir com `.tbl-compact` (linha ~419), que é outra coisa e é usada
+   em três tabelas desta mesma tela.
+   Usada no "Detalhe por elemento" de Gestão de Custos (ver
+   tabelaElementosDetalheHtml em screens/analises.js). O print desta tabela vai
+   para slide, e o espaço que sobra à direita é onde se escreve a justificativa
+   do desvio, na linha de cada elemento.
+
+   Quem limita a largura é o CARD (metade da tela, ver _LARG_DETALHE); a tabela
+   PREENCHE o card normalmente. Chegou-se a usar `width:auto` aqui para ela
+   encolher até o conteúdo, mas aí ficava pequena demais para ler no projetor.
+
+   O que resta de compactação é só um padding mais justo que o padrão
+   (8px 10px) — o suficiente para as seis colunas caberem na metade da tela,
+   sem espremer a linha, que precisa respirar ao lado da justificativa. */
+/* `width:100%` explícito: o padrão global (linha ~397) já diz isso, mas aqui
+   ele é o que mantém a tabela RENTE à borda do card — e, com o card e a faixa
+   de gráficos na mesma largura, rente também ao fim do gráfico de cascata.
+   Deixar implícito já custou a tabela encolher sem ninguém saber por quê. */
+.tbl-detalhe table { width: 100%; font-size: 13px; }
+.tbl-detalhe th,
+.tbl-detalhe td { padding: 6px 9px; }
+
+/* Os VALORES maiores que o resto: é o que se lê no slide, e com o bloco em 70%
+   da tela sobra largura para isso. O seletor pega as células de número pelo
+   `text-align:right` que elas já trazem inline — mesmo truque de `.tbl-compact`
+   logo acima. A 1ª coluna (Elemento) não casa e fica nos 13px, junto do
+   cabeçalho, que é rótulo e não precisa competir com o número. */
+.tbl-detalhe td[style*="text-align:right"] { font-size: 15px; }
+
+/* ── Drop zone ────────────────────────────────────────────────────────── */
+.drop-zone {
+  border: 1.5px dashed var(--border2);
+  border-radius: var(--radius-lg);
+  padding: 36px 20px;
+  text-align: center;
+  cursor: pointer;
+  transition: background .15s;
+}
+.drop-zone:hover { background: var(--bg2); }
+.drop-zone.over  { background: var(--blue-light); border-color: var(--blue); }
+
+/* ── Log box ──────────────────────────────────────────────────────────── */
+.log-box {
+  background: var(--bg2);
+  border-radius: 6px;
+  padding: 12px;
+  font-size: 12px;
+  font-family: monospace;
+  color: var(--text2);
+  line-height: 1.8;
+}
+.log-ok   { color: var(--green); }
+.log-warn { color: var(--amber); }
+.log-err  { color: var(--red); }
+
+.pt-btn { padding:4px 14px;font-size:12px;cursor:pointer;color:var(--text2);background:transparent;border:none;transition:background .12s; }
+.pt-btn.active { background:var(--blue);color:#fff; }
+.pt-btn:hover:not(.active) { background:var(--bg2); }
+
+/* Itens dos menus suspensos da Projeção de Compra (Ações, Ao vivo) */
+.proj-pop-item { display:block;width:100%;text-align:left;margin:2px 0;border:none;background:transparent; }
+.proj-pop-item:hover:not(:disabled) { background:var(--bg2); }
+
+/* Carregamento global — ver carregamento.js. A camada fica dentro de .main
+   (position: relative) e abaixo dos modais (z-index 100) e do toast. Nasce
+   transparente e só aparece após 150 ms: requisição rápida não pisca, mas o
+   elemento já existe desde o início (sinal para o RPA). */
+.carregando-global {
+  position: absolute; inset: 0; z-index: 50;
+  display: flex; align-items: center; justify-content: center;
+  background: color-mix(in srgb, var(--bg) 55%, transparent);
+  cursor: progress;
+  animation: carregando-aparecer .15s ease .15s both;
+}
+.carregando-global[hidden] { display: none; }
+.carregando-global-caixa {
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 18px; border-radius: 8px;
+  background: var(--bg); border: 1px solid var(--border);
+  box-shadow: 0 4px 16px rgba(0,0,0,.12);
+  font-size: 13px; font-weight: 600; color: var(--text2);
+}
+.carregando-global-spinner {
+  width: 16px; height: 16px; border-radius: 50%;
+  border: 2px solid var(--border); border-top-color: var(--blue);
+  animation: carregando-girar .7s linear infinite;
+}
+.barra-carregando {
+  position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 10001;
+  overflow: hidden; pointer-events: none;
+}
+.barra-carregando[hidden] { display: none; }
+.barra-carregando::before {
+  content: ""; position: absolute; top: 0; bottom: 0; width: 35%;
+  background: var(--blue);
+  animation: carregando-barra 1.1s ease-in-out infinite;
+}
+@keyframes carregando-aparecer { from { opacity: 0; } to { opacity: 1; } }
+@keyframes carregando-girar    { to { transform: rotate(360deg); } }
+@keyframes carregando-barra    { from { left: -35%; } to { left: 100%; } }
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}

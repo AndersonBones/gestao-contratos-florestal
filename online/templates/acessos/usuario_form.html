@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% block titulo %}{% if usuario_editado %}Editar usuário{% else %}Novo usuário{% endif %}{% endblock %}
+{% block conteudo %}
+<a href="{% url 'acessos:usuarios' %}" class="pequeno">← Acessos</a>
+<h1 style="margin-top:6px">{% if usuario_editado %}Editar {{ usuario_editado.username }}{% else %}Novo usuário{% endif %}</h1>
+{% if pode_gerar_link %}
+<form method="post" action="{% url 'acessos:link' usuario_editado.pk %}" class="card" style="max-width:760px;display:flex;gap:12px;align-items:center;flex-wrap:wrap">{% csrf_token %}
+  <div style="flex:1;min-width:220px">
+    {% if aguardando_senha %}<span class="selo selo-amber">Aguardando 1º acesso</span>
+      <div class="ajuda">Ainda não criou a senha. Gere um link novo se o anterior venceu ou se perdeu.</div>
+    {% else %}<b>Senha</b><div class="ajuda">Esqueceu a senha? Gere um link para ele criar outra (por e-mail ou WhatsApp).</div>{% endif %}
+  </div>
+  <button class="btn" type="submit">{% if aguardando_senha %}Reenviar convite{% else %}Gerar link de nova senha{% endif %}</button>
+</form>
+{% endif %}
+<form method="post" class="card" style="max-width:760px">{% csrf_token %}
+  {% for e in form.non_field_errors %}<p class="erro">{{ e }}</p>{% endfor %}
+  <div class="grade2">
+    {% for f in form %}{% if f.name in "username nome email telefone papel senha" %}
+    <div class="campo"><label for="{{ f.id_for_label }}">{{ f.label }}</label>{{ f }}
+      {% if f.help_text %}<div class="ajuda">{{ f.help_text }}</div>{% endif %}
+      {% for e in f.errors %}<div class="erro">{{ e }}</div>{% endfor %}</div>
+    {% endif %}{% endfor %}
+  </div>
+  <div class="campo"><label>{{ form.ativo }} Ativo</label></div>
+
+  <fieldset id="bloco-abas" class="campo" style="border:1px solid var(--border);border-radius:var(--radius);padding:10px 12px">
+    <legend class="pequeno" style="padding:0 4px">Abas e tipo de acesso</legend>
+    <p id="aviso-admin" class="ajuda" hidden>O administrador vê todas as fazendas e sempre tem escrita em <b>Acessos</b>.
+      Escolha as demais abas abaixo; com todas no máximo, ele tem acesso total.</p>
+    <table class="tab" id="tabela-abas" style="max-width:420px">
+      <thead><tr><th class="esq">Aba</th><th class="esq">Acesso</th></tr></thead>
+      <tbody>
+      {% for rotulo, campo in form.campos_abas %}
+      <tr><td class="esq"><label for="{{ campo.id_for_label }}">{{ rotulo }}</label></td><td class="esq">{{ campo }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    <p class="ajuda" style="margin-bottom:0">Escrita libera a ação da aba: <b>Apontamento</b> confirma o talhão das cargas,
+      <b>Aprovações</b> aprova/reprova (e recebe a notificação), <b>Acessos</b> cadastra operadores,
+      <b>Dashboard</b> edita o status, colhido, arrastado e estoque dos talhões, <b>Tickets de descarga</b> lança o ticket.
+      Leitura só mostra. Carregamento, Meus apontamentos e Apontamentos da equipe são só de leitura;
+      <b>Apontamentos da equipe</b> é para quem supervisiona (vê os apontamentos de todos, por operador, período e talhão).</p>
+  </fieldset>
+
+  <div id="bloco-transportadoras" hidden>
+    <div class="campo lista-check"><label>{{ form.transportadoras.label }}</label>
+      <div class="ajuda">{{ form.transportadoras.help_text }} Acessa só a aba <b>Tickets de descarga</b>, com escrita.</div>
+      {{ form.transportadoras }}
+      {% if not form.transportadoras.field.choices %}<p class="ajuda">Nenhuma transportadora ainda: cadastre-a no app desktop (Parceiros de Negócio, tipo Transportadora) e atualize a ponte.</p>{% endif %}
+      {% for e in form.transportadoras.errors %}<div class="erro">{{ e }}</div>{% endfor %}</div>
+  </div>
+
+  <div id="bloco-fazendas">
+    <div class="campo"><label>{{ form.todas_fazendas }} Todas as fazendas</label></div>
+    <div class="campo lista-check"><label>{{ form.fazendas.label }}</label>{{ form.fazendas }}
+      {% for e in form.fazendas.errors %}<div class="erro">{{ e }}</div>{% endfor %}</div>
+  </div>
+  <div class="acoes"><button class="btn btn-primario" type="submit">Salvar</button></div>
+</form>
+<script>
+  // Administrador: vê todas as fazendas; as abas podem ser escolhidas (Acessos sempre escrita).
+  // Transportadora: só as transportadoras (a aba é fixa e não tem fazenda).
+  (function () {
+    const papel = document.getElementById('{{ form.papel.id_for_label }}');
+    function atualizar() {
+      const admin = papel.value === 'ADMIN';
+      const transp = papel.value === 'TRANSP';
+      document.getElementById('bloco-abas').hidden = transp;
+      document.getElementById('aviso-admin').hidden = !admin;
+      // Acessos: sempre escrita para o administrador (o servidor garante o mesmo).
+      const acessos = document.getElementById('id_aba_acessos');
+      if (acessos) {
+        if (admin) acessos.value = acessos.options[acessos.options.length - 1].value;
+        acessos.disabled = admin;
+      }
+      document.getElementById('bloco-fazendas').hidden = admin || transp;
+      document.getElementById('bloco-transportadoras').hidden = !transp;
+    }
+    // Virou administrador agora: começa com tudo no máximo (acesso total).
+    papel.addEventListener('change', function () {
+      if (papel.value === 'ADMIN') {
+        document.querySelectorAll('#tabela-abas select').forEach(function (s) {
+          s.value = s.options[s.options.length - 1].value;
+        });
+      }
+      atualizar();
+    });
+    atualizar();
+  })();
+</script>
+{% endblock %}

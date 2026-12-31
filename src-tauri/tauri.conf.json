@@ -1,0 +1,42 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Biomassa",
+  "version": "1.4.21",
+  "identifier": "br.com.biomassa.app",
+  "build": {
+    "beforeDevCommand": ".venv\\Scripts\\python.exe manage.py runserver 127.0.0.1:8765 --noreload",
+    "devUrl": "http://127.0.0.1:8765",
+    "frontendDist": "bootstrap"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "title": "Biomassa — Gestão de Custos",
+        "width": 1280,
+        "height": 800,
+        "minWidth": 1024,
+        "minHeight": 640,
+        "resizable": true,
+        "fullscreen": false,
+        "maximized": true
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.ico"
+    ],
+    "resources": {
+      "../dist/server_entry": "backend"
+    }
+  }
+}

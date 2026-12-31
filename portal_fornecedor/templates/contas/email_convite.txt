@@ -1,0 +1,11 @@
+{% autoescape off %}Olá, {{ nome }}.
+
+A partir de agora os relatórios mensais de recebimento, faturamento e financeiro da FS ficam no Portal do Fornecedor. Lá você confere, assina com o certificado digital e acompanha o histórico.
+
+Crie seu acesso por este link (vale {{ dias }} dias e uma vez só):
+{{ link }}
+
+Seu login é este e-mail ({{ email }}). Qualquer dúvida, responda esta mensagem.
+
+Originação de Biomassa — FS
+{% endautoescape %}

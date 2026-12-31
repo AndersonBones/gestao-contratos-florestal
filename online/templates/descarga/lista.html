@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% load formato %}
+{% block titulo %}Tickets de descarga{% endblock %}
+{% block conteudo %}
+<h1>Tickets de descarga {% if not pode_escrever %}<span class="selo selo-gray">Somente leitura</span>{% endif %}</h1>
+<p class="subtitulo">Lance o ticket da balança do cliente assim que descarregar, com a foto ou o PDF do comprovante.</p>
+
+{% if pode_escrever %}<p class="pequeno"><a href="{% url 'campo:app' %}#tickets">Sem sinal? Lance o ticket pelo App de campo</a>: fica no celular e vai sozinho quando o sinal voltar.</p>{% endif %}
+<nav class="abas" aria-label="Listas">
+  <a href="?aba=pendentes" class="{% if aba == 'pendentes' %}ativa{% endif %}" {% if aba == 'pendentes' %}aria-current="page"{% endif %}>A lançar ({{ n_pendentes }})</a>
+  <a href="?aba=lancados" class="{% if aba == 'lancados' %}ativa{% endif %}" {% if aba == 'lancados' %}aria-current="page"{% endif %}>Lançados ({{ n_lancados }})</a>
+</nav>
+
+<form class="filtros" method="get">
+  <input type="hidden" name="aba" value="{{ aba }}">
+  <div class="busca">
+    {% icone "busca" 22 %}
+    <input type="search" name="q" value="{{ q }}" placeholder="Nota ou romaneio"
+           inputmode="search" aria-label="Buscar" autocomplete="off">
+  </div>
+  <button class="btn" type="submit">Buscar</button>
+</form>
+
+{% if aba == "pendentes" %}
+<div class="cargas">
+  {% for c, n in pagina %}
+  <a class="carga" href="{% url 'descarga:lancar' c.id_sgf n.nota %}">
+    {# Placa real (lida na foto do apontamento); a do SGF é fictícia. #}
+    {% if c.apontamento.placa %}<span class="placa"><span>{{ c.apontamento.placa }}</span></span>{% else %}<span class="carga-icone" aria-hidden="true">{% icone "caminhao" 28 %}</span>{% endif %}
+    <span class="info">
+      <span class="nf">NF {{ n.nota }}</span>
+      <span class="destino">{{ n.cliente|default:"—" }}</span>
+      <span class="det"><b>{{ n.volume_m3|num }} m³</b> · emitida {{ n.data_nf|data_iso }}</span>
+      {% if mostra_fazenda %}<span class="det">{{ c.fazenda.nome }} · {{ c.transportadora|default:"sem transportadora" }}</span>{% endif %}
+    </span>
+    {% icone "seta" %}
+  </a>
+  {% empty %}
+  <div class="card muted">Nenhuma nota esperando ticket{% if q %} para "{{ q }}"{% endif %}.</div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="card rolagem">
+  <table class="tab tab-cartoes">
+    <thead><tr><th class="esq">NF</th><th class="esq">Cliente</th><th class="esq">Descarga</th>
+      <th>Peso líq. (t)</th><th>Medição (m³)</th><th class="esq">Situação</th><th class="esq">Comprovante</th><th></th></tr></thead>
+    <tbody>
+    {% for t in pagina %}
+    <tr>
+      <td class="esq titulo-cartao" data-label="NF">NF {{ t.nota }}</td>
+      <td class="esq" data-label="Cliente" style="white-space:normal">{{ t.cliente|default:"—" }}{% if mostra_fazenda %}<div class="muted pequeno">{{ t.carga.fazenda.nome }} · {{ t.transportadora|default:"—" }}</div>{% endif %}</td>
+      <td class="esq" data-label="Descarga">{{ t.descarregado_em|date:"d/m/Y H:i" }}</td>
+      <td data-label="Peso líq. (t)">{% if t.peso_liquido_t %}{{ t.peso_liquido_t|num }}{% else %}—{% endif %}</td>
+      <td data-label="Medição (m³)">{% if t.volume_m3 %}{{ t.volume_m3|num }}{% else %}—{% endif %}</td>
+      <td class="esq" data-label="Situação">{% with s=t.situacao %}<span class="selo selo-{{ s.1 }}">{{ s.0 }}</span>{% endwith %}
+        {% if t.alerta_leitura %}<span class="selo selo-amber" title="{{ t.alerta_leitura }}">conferir</span>{% endif %}</td>
+      <td class="esq" data-label="Comprovante">{% if t.foto %}<a href="{% url 'descarga:ver_foto' t.pk %}" target="_blank" rel="noopener">{% if t.eh_pdf %}PDF{% else %}foto{% endif %}</a>{% if t.tem_localizacao %} ·
+        <a href="{{ t.link_mapa }}" target="_blank" rel="noopener">mapa</a>{% elif not t.eh_pdf %} <span class="selo selo-gray">sem localização</span>{% endif %}{% else %}<span class="selo selo-gray">sem comprovante</span>{% endif %}</td>
+      <td data-label="">{% if pode_escrever and t.corrigivel %}<a class="btn" href="{% url 'descarga:lancar' t.carga.id_sgf t.nota %}">Corrigir</a>{% endif %}</td>
+    </tr>
+    {% empty %}
+    <tr><td class="esq muted" colspan="8">Nenhum ticket lançado{% if q %} para "{{ q }}"{% endif %}.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
+{% if pagina.paginator.num_pages > 1 %}
+<div class="paginacao">
+  {% if pagina.has_previous %}<a class="btn" href="?aba={{ aba }}&q={{ q|urlencode }}&pagina={{ pagina.previous_page_number }}">Anterior</a>{% endif %}
+  <span class="muted pequeno">Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span>
+  {% if pagina.has_next %}<a class="btn" href="?aba={{ aba }}&q={{ q|urlencode }}&pagina={{ pagina.next_page_number }}">Próxima</a>{% endif %}
+</div>
+{% endif %}
+{% endblock %}

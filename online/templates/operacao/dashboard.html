@@ -1,0 +1,344 @@
+{% extends "base.html" %}
+{% load formato l10n %}
+{% block titulo %}Dashboard{% endblock %}
+{# Tela larga: a tabela de talhões tem 19 colunas e usa a largura toda do monitor. #}
+{% block classe_corpo %}pagina-larga{% endblock %}
+{% block conteudo %}
+<div class="cabecalho" style="align-items:baseline;justify-content:flex-start;column-gap:12px">
+  <h1 style="margin:0">Operação de Colheita</h1>
+  <span class="muted pequeno">
+    {% if retrato %}Dados do desktop calculados em {{ retrato.gerado_em|date:"d/m/Y H:i" }}
+    {% else %}Ainda não chegaram dados do app desktop.{% endif %}
+  </span>
+</div>
+
+<form class="filtros" method="get">
+  <select name="fazenda" onchange="this.form.submit()" aria-label="Fazenda">
+    <option value="">Fazenda: todas</option>
+    {% for f in fazendas %}<option value="{{ f.jur_id }}" {% if fazenda_sel == f.jur_id|stringformat:"d" %}selected{% endif %}>{{ f.nome }} ({{ f.numero_jur }})</option>{% endfor %}
+  </select>
+  <select name="status" onchange="this.form.submit()" aria-label="Status do talhão">
+    <option value="">Status: todos</option>
+    {% for k, r, c in status_opcoes %}<option value="{{ k }}" {% if status_sel == k %}selected{% endif %}>{{ r }}</option>{% endfor %}
+  </select>
+  <select name="destino" onchange="this.form.submit()" aria-label="Destino das notas">
+    <option value="">Destino: todos</option>
+    {% for k, r in destino_opcoes %}<option value="{{ k }}" {% if destino_sel == k %}selected{% endif %}>Destino: {{ r }}</option>{% endfor %}
+  </select>
+  <noscript><button class="btn" type="submit">Filtrar</button></noscript>
+  {% if blocos %}<a class="btn" style="margin-left:auto" title="Excel: os talhões como na tela (mesmos filtros) e todas as cargas das fazendas"
+     href="?fazenda={{ fazenda_sel }}&status={{ status_sel }}&destino={{ destino_sel }}&formato=xlsx">↓ Relatório (Excel)</a>{% endif %}
+</form>
+
+{% if not blocos %}
+<div class="card muted">Nenhum talhão para mostrar{% if not fazendas %} — nenhuma fazenda sob sua responsabilidade{% endif %}.</div>
+{% else %}
+{% if destino_sel %}<p class="aviso-destino pequeno">Só as notas para <b>{% if destino_sel == "FS" %}filiais da FS{% else %}clientes externos{% endif %}</b>:
+  transportado, faturado, em aberto, a faturar e conferidas. Inventário, saldo, conversão e bloqueio são do talhão inteiro (todos os destinos).
+  <a href="?fazenda={{ fazenda_sel }}&status={{ status_sel }}">Ver todos</a></p>{% endif %}
+<div class="metricas">
+  <div class="metrica"><div class="rot">Área</div><div class="val">{{ t.area_ha|num }} ha</div><div class="sub">{{ t.talhoes }} talhão(ões)</div></div>
+  <div class="metrica"><div class="rot">Inventário</div><div class="val">{{ t.volume_m3|num }}</div><div class="sub">m³</div></div>
+  <div class="metrica"><div class="rot">Colhido</div><div class="val" data-total="colhido_m3">{{ t.colhido_m3|num }}</div><div class="sub">m³</div></div>
+  <div class="metrica"><div class="rot">Arrastado</div><div class="val" data-total="arrastado_m3">{{ t.arrastado_m3|num }}</div><div class="sub">m³</div></div>
+  <div class="metrica"><div class="rot">Estoque</div><div class="val" data-total="estoque_m3">{{ t.estoque_m3|num }}</div><div class="sub">m³</div></div>
+</div>
+<div class="metricas">
+  <div class="metrica"><div class="rot">Carregado (SGF)</div><div class="val">{{ t.sgf_m3|num }}</div><div class="sub">romaneios de carregamento{% if destino_sel %} · todos os destinos{% endif %}</div></div>
+  <div class="metrica"><div class="rot">Faturado (ZSD033N)</div><div class="val">{{ t.faturado_entregue_m3|mais:t.em_transito_m3|num }}</div>
+    <div class="sub" title="Todas as notas: as entregues e as em aberto (nota FS sem entrada na ZCP015 ou de cliente sem medição)">entregue {{ t.faturado_entregue_m3|num:0 }} · <span {% if t.em_transito_m3 %}style="color:var(--amber)"{% endif %}>em aberto {{ t.em_transito_m3|num:0 }}</span></div></div>
+  <div class="metrica"><div class="rot">Entregue</div><div class="val">{{ t.entregue_m3|num }}</div>
+    <div class="sub">{% if destino_sel == "FS" %}entrada na ZCP015{% elif destino_sel %}medição, ticket ou complementar{% else %}FS {{ t.entregue_zcp015_m3|num:0 }} · cliente {{ t.medido_cliente_m3|mais:t.complementar_m3|num:0 }}{% endif %}</div></div>
+  <div class="metrica"><div class="rot">Vol. a faturar</div><div class="val">{{ t.diferenca_medicao_m3|sinal }}</div>
+    <div class="sub">{{ t.diferenca_medicao_pct|pct }} do faturado entregue</div></div>
+  <div class="metrica"><div class="rot">Notas em aberto</div><div class="val" {% if t.em_transito_m3 %}style="color:var(--amber)"{% endif %}>{{ t.em_transito_m3|num }}</div>
+    <div class="sub">{% if destino_sel == "FS" %}{{ t.notas_em_transito_fs|num:0 }} NF FS{% elif destino_sel %}{{ t.notas_em_transito_cliente|num:0 }} NF cliente{% else %}{{ t.notas_em_transito_fs|num:0 }} NF FS · {{ t.notas_em_transito_cliente|num:0 }} NF cliente{% endif %}{% if perfil.administrador %} · <a href="{% url 'operacao:notas_pendentes' %}">ver pendentes</a>{% endif %}</div></div>
+  <div class="metrica"><div class="rot">Transportado</div><div class="val" style="color:var(--primary)">{{ t.transportado_m3|num }}</div><div class="sub">{{ t.pct|pct }} do inventário</div></div>
+  <div class="metrica"><div class="rot">Saldo a transportar</div><div class="val {% if t.saldo_m3 < 0 %}neg{% endif %}">{{ t.saldo_m3|num }}</div><div class="sub">inventário − transportado{% if destino_sel %} (todos os destinos){% endif %}</div></div>
+  <div class="metrica"><div class="rot">Conferência no campo</div><div class="val">{{ t.apont.conferidas|num:0 }}<span class="muted pequeno"> / {{ t.apont.campo|num:0 }}</span></div>
+    <div class="sub">cargas apontadas · {{ t.apont.a_apontar|num:0 }} a apontar{% if t.apont.sem_nota %} · <span title="Cargas do SGF sem nota fiscal em aberto (sem NF na ZSD033N ou sem situação da nota): não aparecem para apontar">{{ t.apont.sem_nota|num:0 }} sem nota fiscal</span>{% endif %}{% if t.apont.antigas %} · {% if perfil.administrador %}<a href="{% url 'operacao:notas_pendentes' %}?dias={{ dias_a_apontar }}" {% else %}<span {% endif %}title="Nota em aberto de carga carregada há mais de {{ dias_a_apontar }} dias: sai da tela Cargas a apontar (conciliar no desktop)">{{ t.apont.antigas|num:0 }} em aberto há mais de {{ dias_a_apontar }} dias{% if perfil.administrador %}</a>{% else %}</span>{% endif %}{% endif %}{% if t.apont.historico %} · <span title="Notas entregues antes do apontamento no campo existir: não se conferem">{{ t.apont.historico|num:0 }} entregues antes do app</span>{% endif %}{% if t.apont.pendente %} · <span style="color:var(--amber)">{{ t.apont.pendente }} aguardando aprovação</span>{% endif %}</div></div>
+</div>
+
+<div class="card">
+  <h2>Talhões por etapa {% if t.bloqueados %}<span class="selo selo-red">{{ t.bloqueados }} bloqueado(s) para apontamento</span>{% endif %}</h2>
+  <div class="etapas">
+    {% for s in por_status %}
+    <a class="etapa {% if status_sel == s.status %}ativa{% endif %}"
+       href="?fazenda={{ fazenda_sel }}&destino={{ destino_sel }}&status={% if status_sel != s.status %}{{ s.status }}{% endif %}">
+      <span class="selo selo-{{ s.cor }}">{{ s.rotulo }}</span>
+      <div class="n">{{ s.talhoes }}</div><div class="muted pequeno">{{ s.area_ha|num }} ha</div>
+    </a>
+    {% endfor %}
+  </div>
+</div>
+
+<div class="card">
+  <h2>Talhões por fazenda</h2>
+  {% if pode_editar %}<p class="muted pequeno" style="margin-top:-6px">Status: escolha na lista e ele já é salvo. Colhido, arrastado e estoque: digite e saia do campo para salvar.
+    Os valores vão para o app desktop na próxima sincronização da ponte.</p>{% endif %}
+  {% if pode_configurar %}<p class="muted pequeno" style="margin-top:-6px">Bloqueio (%): o da linha da fazenda é o padrão; o do talhão,
+    vazio, usa o padrão. "+ Talhão" cria um talhão novo. Código, área e volume do inventário de talhão que já existe são alterados no app desktop.</p>{% endif %}
+  <p class="muted pequeno" style="margin-top:-6px">Toque no código do talhão para ver as cargas dele.</p>
+  <p class="dica-rolagem">Arraste a tabela para o lado para ver todas as colunas.</p>
+  <div class="rolagem">
+  <table class="tab tab-larga tab-compacta" id="tabela-talhoes" data-csrf="{{ csrf_token }}">
+    {% comment %}Colunas na ordem do caminho da madeira, como no app desktop (08/12/2026):
+       inventário → campo → transporte → bloqueio/apontamento → faturamento.{% endcomment %}
+    <thead>
+    {# Títulos numa linha só e curtos; o nome completo fica na dica (title). #}
+    <tr class="grupos">
+      <th colspan="2"></th><th colspan="2" class="sep">Inventário</th><th colspan="3" class="sep">Campo (m³)</th>
+      <th colspan="4" class="sep">Transporte</th><th colspan="4" class="sep">Bloqueio e apontamento</th>
+      <th colspan="3" class="sep">Faturamento (m³)</th>
+    </tr>
+    <tr>
+      <th class="esq">Talhão</th><th class="esq">Status</th>
+      <th class="sep">Área (ha)</th><th title="Inventário (m³)">Inv. (m³)</th>
+      <th class="sep" title="Colhido (m³)">Colhido</th><th title="Arrastado (m³)">Arrastado</th><th title="Estoque (m³)">Estoque</th>
+      <th class="sep" title="Transportado (m³)">Transp. (m³)</th><th title="% do inventário transportado">% transp.</th>
+      <th title="Saldo a transportar (m³): inventário − transportado">Saldo (m³)</th><th title="Inventário ÷ transportado">Conv.</th>
+      <th class="sep" title="Bloqueio do transporte: % do inventário transportado que bloqueia o talhão">Bloq. (%)</th>
+      <th title="Saldo liberado para transportar até o bloqueio (m³)">Liberado (m³)</th>
+      <th class="esq" title="Apontamento no campo: liberado ou bloqueado">Apont.</th><th title="Cargas do SGF conferidas no campo">Conferidas</th>
+      <th class="sep" title="Faturado das notas já entregues (ZSD033N); somado às notas em aberto dá o indicador Faturado (m³)">Faturado</th>
+      <th title="Notas emitidas que ainda não chegaram: FS sem entrada, cliente sem medição (m³)">Em aberto</th>
+      <th title="Volume a faturar: transportado − faturado das notas entregues (m³)">A faturar</th>
+    </tr>
+    </thead>
+    <tbody>
+    {% for b in blocos %}
+      {% with x=b.totais %}
+      <tr class="grupo">
+        <td class="esq" colspan="2">{{ b.fazenda.nome }} <span class="selo selo-green">{{ b.fazenda.numero_jur }}</span>
+          <div class="muted pequeno" style="font-weight:400">SGF {{ b.fazenda.projeto_sgf|default:"—" }} · {{ x.talhoes }} talhão(ões)
+            {% if pode_configurar %}<button type="button" class="btn-mini novo-talhao" data-jur="{{ b.fazenda.jur_id }}"
+              data-fazenda="{{ b.fazenda.nome }} ({{ b.fazenda.numero_jur }})">+ Talhão</button>{% endif %}</div></td>
+        <td class="sep">{{ x.area_ha|num }}</td><td>{{ x.volume_m3|num }}</td><td class="sep" data-faz="{{ b.fazenda.jur_id }}" data-campo="colhido_m3">{{ x.colhido_m3|num }}</td>
+        <td data-faz="{{ b.fazenda.jur_id }}" data-campo="arrastado_m3">{{ x.arrastado_m3|num }}</td><td data-faz="{{ b.fazenda.jur_id }}" data-campo="estoque_m3">{{ x.estoque_m3|num }}</td>
+        <td class="sep" style="color:var(--primary)">{{ x.transportado_m3|num }}</td>
+        <td><span class="barra"><span style="width:{{ x.pct|largura }}%"></span></span>{{ x.pct|pct }}</td>
+        <td class="{% if x.saldo_m3 < 0 %}neg{% endif %}">{{ x.saldo_m3|num }}</td>
+        <td>{{ x.conversao|num:3 }}</td>
+        {% if pode_configurar %}
+        <td class="sep ed"><input type="number" class="campo-op campo-limite" step="0.1" min="1" max="300" inputmode="decimal" placeholder="—"
+             value="{% if b.fazenda.limite_transporte_pct is not None %}{{ b.fazenda.limite_transporte_pct|unlocalize }}{% endif %}"
+             data-jur="{{ b.fazenda.jur_id }}" aria-label="Bloqueio de transporte padrão da fazenda {{ b.fazenda.nome }} (%)"
+             title="Padrão da fazenda: vale para os talhões sem bloqueio próprio"></td>
+        {% else %}
+        <td class="sep">{% if b.fazenda.limite_transporte_pct is not None %}{{ b.fazenda.limite_transporte_pct|pct }} <span class="muted pequeno">padrão</span>{% else %}—{% endif %}</td>
+        {% endif %}
+        <td>{{ x.saldo_liberado_m3|num }}</td>
+        <td class="esq">{% if x.bloqueados %}<span class="selo selo-red">{{ x.bloqueados }} bloq.</span>{% endif %}</td>
+        <td>{{ x.apont.conferidas|num:0 }} / {{ x.apont.campo|num:0 }}</td>
+        <td class="sep">{{ x.faturado_entregue_m3|num }}</td><td>{{ x.em_transito_m3|num }}</td><td>{{ x.diferenca_medicao_m3|sinal }}</td>
+      </tr>
+      {% endwith %}
+      {% for l in b.linhas %}
+      <tr>
+        <td class="esq" style="padding-left:14px;font-weight:600"><a class="link-talhao" title="Ver as cargas do talhão"
+          href="{% url 'operacao:cargas_talhao' b.fazenda.jur_id l.talhao %}{% if destino_sel %}?destino={{ destino_sel }}{% endif %}">{{ l.talhao }}</a>{% if l.pendente %}
+          <span class="selo selo-amber" title="Criado no Portal; entra no app desktop na próxima sincronização">novo</span>{% endif %}</td>
+        <td class="esq">{% if pode_editar %}<select class="campo-status" data-jur="{{ b.fazenda.jur_id }}" data-talhao="{{ l.talhao }}"
+             aria-label="Status do talhão {{ l.talhao }}">{% for k, r, c in status_opcoes %}<option value="{{ k }}"{% if k == l.status %} selected{% endif %}>{{ r }}</option>{% endfor %}</select>
+          {% else %}<span class="selo selo-{{ l.cor_status }}">{{ l.rotulo_status }}</span>{% endif %}</td>
+        <td class="sep">{{ l.area_ha|num }}</td><td>{{ l.volume_m3|num }}</td>
+        {% if pode_editar %}
+        {% for campo, rotulo, valor in l.campos_op %}
+        <td class="ed{% if forloop.first %} sep{% endif %}"><input type="number" class="campo-op" step="0.01" min="0" inputmode="decimal" placeholder="—"
+             value="{% if valor is not None %}{{ valor|unlocalize }}{% endif %}"
+             data-jur="{{ b.fazenda.jur_id }}" data-talhao="{{ l.talhao }}" data-campo="{{ campo }}"
+             aria-label="{{ rotulo }} do talhão {{ l.talhao }} (m³)"
+             title="{% if l.editado %}Editado por {{ l.editado.alterado_por.get_full_name|default:l.editado.alterado_por.username|default:'—' }} em {{ l.editado.alterado_em|date:'d/m/Y H:i' }}{% else %}Valor vindo do app desktop{% endif %}"></td>
+        {% endfor %}
+        {% else %}
+        <td class="sep">{{ l.colhido_m3|num }}</td><td>{{ l.arrastado_m3|num }}</td><td>{{ l.estoque_m3|num }}</td>
+        {% endif %}
+        <td class="sep" style="color:var(--primary);font-weight:600">{% if l.transportado_m3 %}{{ l.transportado_m3|num }}{% else %}—{% endif %}</td>
+        <td><span class="barra"><span style="width:{{ l.pct_transportado|largura }}%"></span></span>{{ l.pct_transportado|pct }}</td>
+        <td class="{% if l.saldo_m3 < 0 %}neg{% endif %}">{{ l.saldo_m3|num }}</td>
+        <td>{{ l.conversao|num:3 }}</td>
+        {% if pode_configurar %}
+        <td class="sep ed"><input type="number" class="campo-op campo-limite" step="0.1" min="1" max="300" inputmode="decimal"
+             placeholder="{% if b.fazenda.limite_transporte_pct is not None %}{{ b.fazenda.limite_transporte_pct|unlocalize }}{% else %}—{% endif %}"
+             value="{% if l.limite_transporte_pct is not None %}{{ l.limite_transporte_pct|unlocalize }}{% endif %}"
+             data-jur="{{ b.fazenda.jur_id }}" data-talhao="{{ l.talhao }}" aria-label="Bloqueio de transporte do talhão {{ l.talhao }} (%)"
+             title="Vazio: usa o padrão da fazenda"></td>
+        {% else %}
+        <td class="sep">{% if l.limite_transporte_efetivo is None %}—{% else %}{{ l.limite_transporte_efetivo|pct }}{% if l.limite_transporte_pct is None %} <span class="muted pequeno">JUR</span>{% endif %}{% endif %}</td>
+        {% endif %}
+        <td class="{% if l.saldo_ate_bloqueio_m3 < 0 %}neg{% endif %}">{{ l.saldo_ate_bloqueio_m3|num }}</td>
+        <td class="esq">{% if l.limite_transporte_efetivo is None %}<span class="muted">sem limite</span>
+          {% elif l.bloqueado %}<span class="selo selo-red">Bloqueado</span>{% else %}<span class="selo selo-green">Liberado</span>{% endif %}</td>
+        <td>{% if l.apont.campo %}{{ l.apont.conferidas|num:0 }} / {{ l.apont.campo }}{% if l.apont.pendente %} <span class="selo selo-amber" title="Aguardando aprovação">{{ l.apont.pendente }}</span>{% endif %}{% else %}—{% endif %}</td>
+        <td class="sep">{% if l.faturado_entregue_m3 %}{{ l.faturado_entregue_m3|num }}{% else %}—{% endif %}</td>
+        <td {% if l.em_transito_m3 %}style="color:var(--amber)"{% endif %}>{% if l.em_transito_m3 %}{{ l.em_transito_m3|num }}{% else %}—{% endif %}</td>
+        <td>{% if l.faturado_entregue_m3 %}{{ l.diferenca_medicao_m3|sinal }}{% else %}—{% endif %}</td>
+      </tr>
+      {% endfor %}
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+{% endif %}
+{% if pode_editar and blocos %}
+<script>
+  // Edição de colhido/arrastado/estoque: grava ao sair do campo e refaz os
+  // totais da fazenda e dos indicadores na hora.
+  (function () {
+    const tabela = document.getElementById('tabela-talhoes');
+    const csrf = tabela.dataset.csrf;
+    const fmt = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const soma = (seletor) => Array.from(tabela.querySelectorAll(seletor))
+      .reduce((s, i) => s + (parseFloat(i.value) || 0), 0);
+    function refazerTotais(jur, campo) {
+      const c = tabela.querySelector(`td[data-faz="${jur}"][data-campo="${campo}"]`);
+      if (c) c.textContent = fmt.format(soma(`.campo-op[data-jur="${jur}"][data-campo="${campo}"]`));
+      const card = document.querySelector(`[data-total="${campo}"]`);
+      if (card) card.textContent = fmt.format(soma(`.campo-op[data-campo="${campo}"]`));
+    }
+    tabela.querySelectorAll('.campo-op[data-campo]').forEach(function (inp) {
+      inp.dataset.salvo = inp.value;
+      inp.addEventListener('change', async function () {
+        const anterior = inp.dataset.salvo;
+        inp.classList.remove('campo-salvo', 'campo-erro');
+        inp.classList.add('campo-salvando');
+        try {
+          const r = await fetch(`{% url 'operacao:dashboard' %}talhao/${inp.dataset.jur}/${encodeURIComponent(inp.dataset.talhao)}/`, {
+            method: 'POST', credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
+            body: JSON.stringify({ [inp.dataset.campo]: inp.value }),
+          });
+          const d = await r.json().catch(() => ({}));
+          if (!r.ok) throw new Error(d.detail || `Erro ${r.status}`);
+          const v = d[inp.dataset.campo];
+          inp.value = v == null ? '' : v;
+          inp.dataset.salvo = inp.value;
+          inp.title = `Editado por ${d.alterado_por} agora`;
+          inp.classList.add('campo-salvo');
+          refazerTotais(inp.dataset.jur, inp.dataset.campo);
+        } catch (e) {
+          inp.value = anterior;
+          inp.classList.add('campo-erro');
+          inp.title = `Não salvou: ${e.message}`;
+          alert(`Talhão ${inp.dataset.talhao}: não foi possível salvar — ${e.message}`);
+        } finally {
+          inp.classList.remove('campo-salvando');
+        }
+      });
+    });
+    // Status do talhão: só muda aqui (o app desktop mostra, não edita).
+    tabela.querySelectorAll('.campo-status').forEach(function (sel) {
+      sel.dataset.salvo = sel.value;
+      sel.addEventListener('change', async function () {
+        const anterior = sel.dataset.salvo;
+        sel.classList.remove('campo-salvo', 'campo-erro');
+        sel.classList.add('campo-salvando');
+        try {
+          const r = await fetch(`{% url 'operacao:dashboard' %}talhao/${sel.dataset.jur}/${encodeURIComponent(sel.dataset.talhao)}/`, {
+            method: 'POST', credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
+            body: JSON.stringify({ status: sel.value }),
+          });
+          const d = await r.json().catch(() => ({}));
+          if (!r.ok) throw new Error(d.detail || `Erro ${r.status}`);
+          sel.value = d.status;
+          sel.dataset.salvo = sel.value;
+          sel.title = `Alterado por ${d.alterado_por} agora`;
+          sel.classList.add('campo-salvo');
+        } catch (e) {
+          sel.value = anterior;
+          sel.classList.add('campo-erro');
+          sel.title = `Não salvou: ${e.message}`;
+          alert(`Talhão ${sel.dataset.talhao}: não foi possível salvar o status — ${e.message}`);
+        } finally {
+          sel.classList.remove('campo-salvando');
+        }
+      });
+    });
+  })();
+</script>
+{% endif %}
+{% if pode_configurar and blocos %}
+<dialog id="dlg-talhao" class="dialogo">
+  <form method="dialog" id="form-talhao">
+    <h2 style="margin-bottom:2px">Novo talhão</h2>
+    <p class="muted pequeno" id="dlg-fazenda" style="margin-top:0"></p>
+    <div class="campo"><label for="nt-talhao">Talhão</label><input type="text" id="nt-talhao" maxlength="30" required placeholder="ex.: 049" style="text-transform:uppercase"></div>
+    <div class="campo"><label for="nt-area">Área (ha)</label><input type="text" id="nt-area" inputmode="decimal" required></div>
+    <div class="campo"><label for="nt-vol">Volume do inventário (m³/ha)</label><input type="text" id="nt-vol" inputmode="decimal" required></div>
+    <div class="campo"><label for="nt-lim">Bloqueio de transporte (%)</label><input type="text" id="nt-lim" inputmode="decimal" placeholder="vazio: o padrão da fazenda">
+      <div class="ajuda">Depois de criado, área e volume do inventário só mudam no app desktop.</div></div>
+    <p class="erro" id="nt-erro" hidden></p>
+    <div class="acoes" style="justify-content:flex-end">
+      <button class="btn" value="cancelar" formnovalidate>Cancelar</button>
+      <button class="btn btn-primario" id="nt-salvar" value="salvar">Criar talhão</button>
+    </div>
+  </form>
+</dialog>
+<script>
+  // Configuração do talhão (só o administrador): bloqueio de transporte do
+  // talhão e o padrão da fazenda, e talhão novo. Bloqueio e saldo mudam em
+  // várias colunas — a página recarrega depois de salvar.
+  (function () {
+    const tabela = document.getElementById('tabela-talhoes');
+    const csrf = tabela.dataset.csrf;
+    const base = `{% url 'operacao:dashboard' %}`;
+    async function enviar(url, corpo) {
+      const r = await fetch(url, { method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf }, body: JSON.stringify(corpo) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.detail || `Erro ${r.status}`);
+      return d;
+    }
+    tabela.querySelectorAll('.campo-limite').forEach(function (inp) {
+      inp.dataset.salvo = inp.value;
+      inp.addEventListener('change', async function () {
+        const url = inp.dataset.talhao
+          ? `${base}talhao/${inp.dataset.jur}/${encodeURIComponent(inp.dataset.talhao)}/`
+          : `${base}fazenda/${inp.dataset.jur}/`;
+        inp.classList.remove('campo-erro');
+        inp.classList.add('campo-salvando');
+        try {
+          await enviar(url, { limite_transporte_pct: inp.value });
+          location.reload();
+        } catch (e) {
+          inp.value = inp.dataset.salvo;
+          inp.classList.remove('campo-salvando');
+          inp.classList.add('campo-erro');
+          alert(`Bloqueio de transporte não salvo — ${e.message}`);
+        }
+      });
+    });
+    const dlg = document.getElementById('dlg-talhao');
+    const form = document.getElementById('form-talhao');
+    const erro = document.getElementById('nt-erro');
+    let jur = null;
+    document.querySelectorAll('.novo-talhao').forEach(function (b) {
+      b.addEventListener('click', function () {
+        jur = b.dataset.jur;
+        document.getElementById('dlg-fazenda').textContent = b.dataset.fazenda;
+        form.reset(); erro.hidden = true;
+        dlg.showModal();
+        document.getElementById('nt-talhao').focus();
+      });
+    });
+    form.addEventListener('submit', async function (ev) {
+      if (ev.submitter && ev.submitter.value === 'cancelar') return;
+      ev.preventDefault();
+      const salvar = document.getElementById('nt-salvar');
+      salvar.disabled = true; erro.hidden = true;
+      try {
+        await enviar(`${base}fazenda/${jur}/talhao-novo/`, {
+          talhao: document.getElementById('nt-talhao').value, area_ha: document.getElementById('nt-area').value,
+          volume_m3_ha: document.getElementById('nt-vol').value, limite_transporte_pct: document.getElementById('nt-lim').value });
+        location.reload();
+      } catch (e) {
+        erro.textContent = e.message; erro.hidden = false;
+        salvar.disabled = false;
+      }
+    });
+  })();
+</script>
+{% endif %}
+{% endblock %}

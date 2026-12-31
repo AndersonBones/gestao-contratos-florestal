@@ -1,0 +1,222 @@
+{% load static formato %}<!doctype html>
+<html lang="pt-br">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1B7754" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#10241c" media="(prefers-color-scheme: dark)">
+  <title>{% block titulo %}Portal de Campo{% endblock %} · FS Portal de Campo</title>
+  <script>
+    // Tema escolhido (claro/escuro) aplicado antes de desenhar a página — sem
+    // piscar. Sem escolha: segue o aparelho (prefers-color-scheme).
+    try {
+      var t = localStorage.getItem('tema');
+      if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+    } catch (e) { /* navegador sem armazenamento: segue o aparelho */ }
+  </script>
+  <link rel="stylesheet" href="{% estatico 'online.css' %}">
+  <link rel="manifest" href="{% url 'manifest' %}">
+  <link rel="icon" href="{% estatico 'icone-192.png' %}">
+  <link rel="apple-touch-icon" href="{% estatico 'icone-192.png' %}">
+  {# Quando a página foi feita: aberta sem sinal (cópia do celular), a faixa diz de quando é. #}
+  <meta name="pagina-gerada" content="{% now 'U' %}">
+  <script src="{% estatico 'colunas.js' %}" defer></script>
+  <script src="{% estatico 'offline_db.js' %}"></script>
+</head>
+<body class="{% block classe_corpo %}{% endblock %}">
+{% if user.is_authenticated and perfil %}
+<header class="topo recolhido" id="topo"><div class="topo-in">
+  <a class="marca" href="{% url 'inicio' %}"><b>Portal de Campo</b><span>fueling sustainability</span></a>
+  <nav class="menu" id="menu-principal" aria-label="Menu principal">
+    {% with rota=request.resolver_match.namespace|add:":"|add:request.resolver_match.url_name %}
+    {% if mostra_inicio %}
+    <a href="{% url 'inicio' %}" class="{% if rota == ':inicio' %}ativo{% endif %}">{% icone "codigo" %}Início</a>
+    {% endif %}
+    {% if acesso.dashboard %}
+    <a href="{% url 'operacao:dashboard' %}" class="{% if rota == 'operacao:dashboard' %}ativo{% endif %}">{% icone "painel" %}Dashboard</a>
+    {% endif %}
+    {% if acesso.carregamento %}
+    <a href="{% url 'operacao:carregamento' %}" class="{% if rota == 'operacao:carregamento' %}ativo{% endif %}">{% icone "caminhao" %}Carregamento</a>
+    {% endif %}
+    {% if acesso.dashboard and perfil.administrador %}
+    <a href="{% url 'operacao:notas_pendentes' %}" class="{% if rota == 'operacao:notas_pendentes' %}ativo{% endif %}">{% icone "alerta" %}Notas pendentes</a>
+    {% endif %}
+    {% if acesso.mapa %}
+    <a href="{% url 'operacao:mapa' %}" class="{% if rota == 'operacao:mapa' %}ativo{% endif %}">{% icone "mapa" %}Mapa da fazenda</a>
+    {% endif %}
+    {% if usa_campo %}
+    <a href="{% url 'campo:app' %}" class="{% if request.resolver_match.namespace == 'campo' %}ativo{% endif %}">{% icone "codigo" %}App de campo <span class="bolha" data-fila-pendentes hidden></span></a>
+    {% endif %}
+    {% if acesso.apontar or acesso.apontamentos or acesso.meus %}
+    {% comment %}Um item só (10/12/2026): "A apontar" e "Apontados" são abas dentro da tela
+       (apontamento/_abas.html). Apontados = os da equipe (supervisão) ou os meus.{% endcomment %}
+    <a href="{% if acesso.apontar %}{% url 'apontamento:cargas' %}{% elif acesso.apontamentos %}{% url 'apontamento:equipe' %}{% else %}{% url 'apontamento:meus' %}{% endif %}"
+       class="{% if rota == 'apontamento:cargas' or rota == 'apontamento:apontar' or rota == 'apontamento:fora_sgf' or rota == 'apontamento:equipe' or rota == 'apontamento:meus' %}ativo{% endif %}">{% icone "caminhao" %}Apontamento</a>
+    {% endif %}
+    {% if acesso.aprovacoes %}
+    <a href="{% url 'apontamento:aprovacoes' %}" class="{% if rota == 'apontamento:aprovacoes' %}ativo{% endif %}">{% icone "aprovar" %}Aprovações{% if aprovacoes_pendentes %} <span class="bolha">{{ aprovacoes_pendentes }}</span>{% endif %}</a>
+    {% endif %}
+    {% if acesso.descarga %}
+    <a href="{% url 'descarga:lista' %}" class="{% if request.resolver_match.namespace == 'descarga' %}ativo{% endif %}">{% icone "ticket" %}Tickets de descarga</a>
+    {% endif %}
+    {% if acesso.acessos %}
+    <a href="{% url 'acessos:usuarios' %}" class="{% if request.resolver_match.namespace == 'acessos' %}ativo{% endif %}">{% icone "usuarios" %}Acessos</a>
+    {% endif %}
+    {% endwith %}
+    <div class="menu-rodape">
+      <div class="menu-usuario">{{ user.get_full_name|default:user.username }} · {{ perfil.get_papel_display }}</div>
+      <button type="button" class="menu-item" id="btn-tema" aria-label="Tema: sistema">{% icone "tema" %}<span class="rot">Tema: sistema</span></button>
+      <form method="post" action="{% url 'logout' %}" id="form-sair">{% csrf_token %}<button class="menu-item" type="submit">{% icone "sair" %}Sair</button></form>
+    </div>
+  </nav>
+  <div class="usuario">
+    <a class="botao-topo sino" href="{% url 'apontamento:notificacoes' %}"
+       aria-label="Notificações{% if notificacoes_nao_lidas %}: {{ notificacoes_nao_lidas }} não lida(s){% endif %}">{% icone "sino" 26 %}{% if notificacoes_nao_lidas %}<span class="bolha">{{ notificacoes_nao_lidas }}</span>{% endif %}</a>
+    <button type="button" class="botao-topo menu-botao" id="menu-botao" aria-controls="menu-principal" aria-expanded="false"
+            aria-label="Menu">{% icone "menu" 26 %}{% if aprovacoes_pendentes %}<span class="bolha">{{ aprovacoes_pendentes }}</span>{% endif %}</button>
+  </div>
+</div></header>
+<script>
+  // Botão de tema: Sistema → Claro → Escuro → Sistema…
+  (function () {
+    const btn = document.getElementById('btn-tema');
+    const raiz = document.documentElement;
+    const rotulo = btn.querySelector('.rot');
+    const temas = {
+      '': { nome: 'sistema' },
+      light: { nome: 'claro' },
+      dark: { nome: 'escuro' },
+    };
+    const ordem = ['', 'light', 'dark'];
+    const metas = document.querySelectorAll('meta[name="theme-color"]');
+    const corBarra = { light: '#1B7754', dark: '#10241c' };
+    function aplicar(t) {
+      if (t) raiz.dataset.theme = t; else delete raiz.dataset.theme;
+      // Barra do navegador no celular: a cor do tema escolhido (ou a do aparelho).
+      metas.forEach(m => {
+        const doAparelho = (m.getAttribute('media') || '').includes('dark') ? corBarra.dark : corBarra.light;
+        m.setAttribute('content', t ? corBarra[t] : doAparelho);
+      });
+      try { if (t) localStorage.setItem('tema', t); else localStorage.removeItem('tema'); } catch (e) { /* sem armazenamento */ }
+      const proximo = temas[ordem[(ordem.indexOf(t) + 1) % ordem.length]];
+      rotulo.textContent = `Tema: ${temas[t].nome}`;
+      btn.setAttribute('aria-label', `Tema: ${temas[t].nome}. Mudar para ${proximo.nome}`);
+    }
+    aplicar(raiz.dataset.theme || '');
+    btn.addEventListener('click', () => {
+      const atual = raiz.dataset.theme || '';
+      aplicar(ordem[(ordem.indexOf(atual) + 1) % ordem.length]);
+    });
+  })();
+
+  // Celular/tablet, ou quando os itens não cabem na barra: o menu fica
+  // recolhido atrás do botão. Mede com o menu aberto na linha; se transborda
+  // (passaria por baixo do sino), recolhe.
+  (function () {
+    const topo = document.getElementById('topo');
+    const botao = document.getElementById('menu-botao');
+    const menu = document.getElementById('menu-principal');
+    function ajustar() {
+      if (window.innerWidth <= 900) { topo.classList.add('recolhido'); return; }
+      const aberto = topo.classList.contains('menu-aberto');
+      topo.classList.remove('recolhido', 'menu-aberto');
+      if (menu.scrollWidth > menu.clientWidth + 1) {
+        topo.classList.add('recolhido');
+        if (aberto) topo.classList.add('menu-aberto');
+      } else {
+        botao.setAttribute('aria-expanded', 'false');
+      }
+    }
+    ajustar();
+    let espera = null;
+    window.addEventListener('resize', () => { clearTimeout(espera); espera = setTimeout(ajustar, 100); });
+    botao.addEventListener('click', function () {
+      const aberto = topo.classList.toggle('menu-aberto');
+      botao.setAttribute('aria-expanded', aberto ? 'true' : 'false');
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && topo.classList.contains('menu-aberto')) {
+        topo.classList.remove('menu-aberto');
+        botao.setAttribute('aria-expanded', 'false');
+        botao.focus();
+      }
+    });
+  })();
+</script>
+{% endif %}
+<main class="pagina">
+  <div class="faixa-sem-sinal" id="faixa-sem-sinal" role="status" hidden></div>
+  {% for m in messages %}<div class="msg {{ m.tags }}" role="status">{{ m }}</div>{% endfor %}
+  {% block conteudo %}{% endblock %}
+</main>
+{% if user.is_authenticated and perfil %}
+<script>
+  // Uso sem sinal (13/12/2026, static/sw.js e static/offline_db.js).
+  (function () {
+    const faixa = document.getElementById('faixa-sem-sinal');
+    const gerada = Number((document.querySelector('meta[name=pagina-gerada]') || {}).content || 0) * 1000;
+    // Página aberta da cópia do celular (o service worker marca): diz de quando ela é.
+    const velha = !!document.querySelector('meta[name=servida-do-celular]');
+    function mostrarFaixa() {
+      // No App de campo quem mostra o sinal é a barra dele (#campo-sinal).
+      if ((!navigator.onLine || velha) && !document.getElementById('campo')) {
+        const quando = new Date(gerada);
+        faixa.textContent = (navigator.onLine ? 'Cópia guardada no celular' : 'Sem sinal')
+          + (velha ? ` · página de ${quando.toLocaleDateString('pt-BR')} ${quando.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}` : '')
+          + '. Para apontar ou lançar ticket sem sinal, use o App de campo.';
+        faixa.hidden = false;
+      } else {
+        faixa.hidden = true;
+      }
+    }
+    mostrarFaixa();
+    window.addEventListener('online', mostrarFaixa);
+    window.addEventListener('offline', mostrarFaixa);
+
+    // Envios esperando sinal: bolha no item "App de campo".
+    function contarFila() {
+      if (!window.CampoFila) return;
+      CampoFila.pendentesDoUsuario().then(itens => {
+        document.querySelectorAll('[data-fila-pendentes]').forEach(b => {
+          b.textContent = itens.length; b.hidden = !itens.length;
+        });
+      }).catch(() => null);
+    }
+    contarFila();
+    try { new BroadcastChannel('fila-campo').onmessage = contarFila; } catch (e) { /* sem canal */ }
+
+    if ('serviceWorker' in navigator && window.isSecureContext) {
+      navigator.serviceWorker.register('{% url "service_worker" %}', { scope: '/' }).then(() => navigator.serviceWorker.ready)
+        .then(reg => {
+          // Com sinal, a cada 30 min: guarda as páginas do menu para abrir sem sinal.
+          let ultimo = 0;
+          try { ultimo = Number(localStorage.getItem('paginas-guardadas') || 0); } catch (e) { /* */ }
+          if (!navigator.onLine || Date.now() - ultimo < 30 * 60000 || !reg.active) return;
+          const urls = Array.from(document.querySelectorAll('#menu-principal a[href]')).map(a => a.getAttribute('href'));
+          reg.active.postMessage({ tipo: 'aquecer', urls });
+          try { localStorage.setItem('paginas-guardadas', String(Date.now())); } catch (e) { /* */ }
+        }).catch(() => null);
+    }
+
+    // Sair: as páginas e os dados guardados saem do celular; a fila fica
+    // (é de quem gravou e vai quando ele entrar de novo).
+    const sair = document.getElementById('form-sair');
+    if (sair) sair.addEventListener('submit', async e => {
+      if (sair.dataset.ok) return;
+      e.preventDefault();
+      try {
+        const pend = window.CampoFila ? await CampoFila.pendentesDoUsuario() : [];
+        if (pend.length && !confirm(`${pend.length} registro(s) ainda não foram enviados. Eles ficam no celular e vão `
+            + 'quando você entrar de novo com sinal. Sair mesmo assim?')) return;
+        if (window.CampoFila) await CampoFila.limparAoSair();
+        if (window.caches) await caches.delete('paginas');
+        try { localStorage.removeItem('paginas-guardadas'); } catch (e2) { /* */ }
+      } catch (e2) { /* sai assim mesmo */ }
+      sair.dataset.ok = '1';
+      sair.submit();
+    });
+  })();
+</script>
+{% endif %}
+</body>
+</html>

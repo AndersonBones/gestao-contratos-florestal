@@ -1,0 +1,9 @@
+# Dependências só pra gerar o backend empacotado (PyInstaller) — não fazem
+# parte do runtime normal do app (dev/produção via manage.py). Instalar com:
+#   pip install -r requirements.txt -r requirements-build.txt
+# 6.22.2 e' a primeira linha que aceita Python 3.14 (a serie 6.11 exige
+# >=3.8,<3.14, entao o pip nem lista ela: "Could not find a version that
+# satisfies the requirement pyinstaller==6.11.1"). Da' 6.15.0 pra cima serve;
+# 6.22.2 e' a que esta' em uso e cobre 3.13 tambem, se a maquina tiver a antiga.
+pyinstaller==6.22.2
+pyinstaller-hooks-contrib

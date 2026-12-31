@@ -1,0 +1,10 @@
+{% comment %}Abas da tela Apontamento (10/12/2026): "A apontar" (cargas sem apontamento)
+e "Apontados" (da equipe, para quem supervisiona; senão, os meus). Só aparecem
+quando o usuário tem as duas. Uso: include com aba="apontar" ou aba="apontados".{% endcomment %}
+{% if acesso.apontar %}{% if acesso.apontamentos or acesso.meus %}
+<nav class="abas" aria-label="Apontamento">
+  <a href="{% url 'apontamento:cargas' %}" class="{% if aba == 'apontar' %}ativa{% endif %}" {% if aba == 'apontar' %}aria-current="page"{% endif %}>A apontar</a>
+  <a href="{% if acesso.apontamentos %}{% url 'apontamento:equipe' %}{% else %}{% url 'apontamento:meus' %}{% endif %}"
+     class="{% if aba == 'apontados' %}ativa{% endif %}" {% if aba == 'apontados' %}aria-current="page"{% endif %}>Apontados</a>
+</nav>
+{% endif %}{% endif %}

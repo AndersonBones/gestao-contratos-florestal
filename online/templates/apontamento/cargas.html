@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+{% load formato static %}
+{% block titulo %}Apontamento{% endblock %}
+{% block conteudo %}
+<h1>Cargas a apontar {% if not pode_escrever %}<span class="selo selo-gray">Somente leitura</span>{% endif %}</h1>
+{% include "apontamento/_abas.html" with aba="apontar" %}
+
+<form class="leitor" method="get" action="{% url 'apontamento:ler_chave' %}" id="form-chave" autocomplete="off"
+      data-zxing="{% static 'vendor/zxing-library-0.21.3.min.js' %}">
+  <button type="button" class="btn btn-primario btn-grande" id="btn-camera" hidden>{% icone "codigo" 28 %} Ler código da nota</button>
+  <div class="leitor-mais">
+    <label class="btn" id="btn-foto-codigo" for="foto-codigo" hidden
+           title="Tira uma foto do código de barras (resolução cheia) e lê a chave nela">{% icone "camera" %} Foto do código</label>
+  </div>
+  <input type="file" id="foto-codigo" accept="image/*" capture="environment" hidden>
+  <div id="chave-ajuda" class="status-foto" role="status"></div>
+  <details id="digitar-chave" {% if titulo_chave %}open{% endif %}>
+    <summary>{% icone "teclado" %} Digitar a chave de acesso</summary>
+    <div class="leitor-linha">
+      <label for="chave" class="so-leitor">Chave de acesso (44 dígitos)</label>
+      <input type="text" name="chave" id="chave" inputmode="numeric" maxlength="60" spellcheck="false"
+             placeholder="Chave de acesso (44 dígitos)" aria-describedby="chave-ajuda">
+      <button type="submit" class="btn">Buscar</button>
+    </div>
+    <div class="ajuda">Um leitor de código de barras (USB ou Bluetooth) também “digita” neste campo.</div>
+  </details>
+</form>
+
+<div class="camera" id="camera" hidden role="dialog" aria-modal="true" aria-label="Ler código de barras com a câmera">
+  <video id="camera-video" playsinline muted></video>
+  <div class="camera-mira" aria-hidden="true"></div>
+  <div class="camera-barra">
+    <span id="camera-status">Aponte para o código de barras do DANFE…</span>
+    <button type="button" class="btn" id="camera-zoom" hidden aria-label="Zoom da câmera">1×</button>
+    <button type="button" class="btn" id="camera-fechar">Fechar</button>
+  </div>
+</div>
+
+{% if titulo_chave %}<div class="msg warning" role="status">{{ titulo_chave }}</div>{% endif %}
+
+<form class="filtros" method="get" id="form-busca" action="{% url 'apontamento:cargas' %}">
+  {% if fazendas|length > 1 %}
+  <select name="fazenda" aria-label="Fazenda" onchange="this.form.requestSubmit ? this.form.requestSubmit() : this.form.submit()">
+    <option value="">Todas as fazendas</option>
+    {% for f in fazendas %}<option value="{{ f.jur_id }}" {% if fazenda_sel == f.jur_id|stringformat:"d" %}selected{% endif %}>{{ f.nome }}</option>{% endfor %}
+  </select>
+  {% endif %}
+  {% if destinos|length > 1 or destino_sel %}
+  <select name="destino" aria-label="Destino" onchange="this.form.requestSubmit ? this.form.requestSubmit() : this.form.submit()">
+    <option value="">Todos os destinos</option>
+    {% for d, n in destinos %}<option value="{{ d }}" {% if d == destino_sel %}selected{% endif %}>{{ d }} ({{ n }})</option>{% endfor %}
+  </select>
+  {% endif %}
+  <div class="busca">
+    {% icone "busca" 22 %}
+    <input type="search" name="q" id="busca-cargas" value="{{ q }}" placeholder="Nota ou romaneio" inputmode="search"
+           aria-label="Buscar por nota ou romaneio" aria-controls="resultado-cargas" autocomplete="off">
+  </div>
+  <noscript><button class="btn" type="submit">Buscar</button></noscript>
+</form>
+
+<div id="resultado-cargas" aria-live="polite">
+<div class="contagem">{{ cargas|length }} carga(s) a apontar{% if grupos|length > 1 %} · {{ grupos|length }} destinos{% endif %}</div>
+{% for g in grupos %}{% if g.cargas %}
+<section class="grupo-destino">
+  {% if g.destino %}<h2 class="dia">{{ g.destino }} <span class="grupo-total">{{ g.cargas|length }} carga{{ g.cargas|length|pluralize }} · {{ g.m3|num:0 }} m³</span></h2>{% endif %}
+  <div class="cargas">
+  {% for c in g.cargas %}
+  <a class="carga" href="{% url 'apontamento:apontar' c.id_sgf %}">
+    <span class="carga-icone" aria-hidden="true">{% icone "caminhao" 28 %}</span>
+    <span class="info">
+      <span class="nf">NF {{ c.numeros_nf }}</span>
+      {% if not g.destino %}<span class="destino">{{ c.cliente|default:"—" }}</span>{% endif %}
+      <span class="det">{{ c.volume_nf_m3|num }} m³{% if c.data_carregamento %} · {{ c.data_carregamento|date:"d/m H:i" }}{% endif %} ·
+        {% if c.avulsa %}<span class="selo selo-amber">fora do SGF</span>{% else %}talhão <b>{{ c.talhao_sgf|default:"—" }}</b>{% endif %}
+        {% if e_admin and not c.avulsa and c.volume_quebrado %}<span class="selo selo-amber" title="Volume fracionado: quase sempre é nota de complemento">volume quebrado</span>{% endif %}
+        {% with v=c.viagem %}{% include "operacao/_viagem.html" %}{% endwith %}</span>
+      <span class="det">{{ c.transportadora|default:"sem transportadora" }}{% if fazendas|length > 1 %} · {{ c.fazenda.nome }}{% endif %}</span>
+    </span>
+    {% icone "seta" %}
+  </a>
+  {% endfor %}
+  </div>
+</section>
+{% endif %}{% endfor %}
+{% if not cargas %}
+  <div class="card muted">Nenhuma carga a apontar{% if q %} para "{{ q }}"{% endif %}{% if destino_sel %} com destino {{ destino_sel }}{% endif %}.</div>
+{% endif %}
+</div>
+
+{% if complementos %}
+<details class="card complementos" style="margin-top:16px">
+  <summary><b>Marcadas como nota de complemento ({{ complementos|length }})</b>
+    <span class="muted pequeno">· fora da lista de apontamento</span></summary>
+  <div class="rolagem">
+  <table class="tab tab-cartoes" style="margin-top:8px">
+    <thead><tr><th class="esq">NF</th><th class="esq">Destino</th><th>Volume</th><th class="esq">Marcada por</th><th class="esq">Situação da nota</th><th></th></tr></thead>
+    <tbody>
+    {% for m in complementos %}{% with c=m.carga %}
+    <tr><td class="esq titulo-cartao" data-label="NF">NF {{ c.numeros_nf }}</td>
+      <td class="esq" data-label="Destino">{{ c.cliente|default:"—" }}</td>
+      <td data-label="Volume">{{ c.volume_nf_m3|num }} m³</td>
+      <td class="esq" data-label="Marcada por">{{ m.marcado_por.get_full_name|default:m.marcado_por.username }} · {{ m.marcado_em|date:"d/m/Y H:i" }}</td>
+      <td class="esq" data-label="Situação da nota">{% if c.em_aberto %}aguardando o app{% else %}entregue (complementar){% endif %}</td>
+      <td><form method="post" action="{% url 'apontamento:complemento' c.id_sgf %}">{% csrf_token %}
+        <button class="btn btn-mini" name="acao" value="desfazer" type="submit">Desfazer</button></form></td></tr>
+    {% endwith %}{% endfor %}
+    </tbody>
+  </table>
+  </div>
+</details>
+{% endif %}
+<script src="{% estatico 'leitor_nfe.js' %}"></script>
+<script src="{% estatico 'busca_cargas.js' %}"></script>
+<script>
+  // Sem câmera ao vivo (sem HTTPS), a foto do código vira o botão principal.
+  // No computador, o campo da chave fica aberto (leitor de código "digita" nele).
+  // Vindo do Início ("Ler nota fiscal"), já abre a câmera.
+  (function () {
+    const cam = document.getElementById('btn-camera');
+    const foto = document.getElementById('btn-foto-codigo');
+    const digitar = document.getElementById('digitar-chave');
+    if (cam.hidden && !foto.hidden) {
+      foto.classList.add('btn-primario', 'btn-grande');
+      foto.lastChild.textContent = ' Fotografar o código da nota';
+    }
+    if (window.matchMedia && matchMedia('(min-width: 901px)').matches) digitar.open = true;
+    if (new URLSearchParams(location.search).get('ler') === '1') {
+      history.replaceState(null, '', location.pathname);
+      if (!cam.hidden) cam.click();
+      else if (cam.hidden && foto.hidden) { digitar.open = true; document.getElementById('chave').focus(); }
+    }
+  })();
+</script>
+{% endblock %}

@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="light dark" />
+  <title>Gestão de Custos de Biomassa</title>
+  <link rel="icon" href="/frontend/assets/logo_fs.png" />
+  <!-- Aplica o tema salvo ANTES do CSS/primeiro paint, senão a tela pisca
+       claro por uma fração de segundo mesmo com dark salvo (o resto da
+       lógica de toggle, em app.js, roda só depois — ver _initThemeToggle). -->
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('theme');
+        var theme = saved || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+        document.documentElement.setAttribute('data-theme', theme);
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="stylesheet" href="/frontend/src/styles.css" />
+</head>
+<body>
+  <div id="app">
+    <aside class="sidebar">
+      <div class="sidebar-logo">
+        <!-- onerror: enquanto o PNG nao estiver em frontend/assets/, a marca
+             some e o texto abaixo continua identificando o app. Ver o LEIA-ME
+             daquela pasta. -->
+        <img src="/frontend/assets/logo_fs.png" alt="FS"
+             onerror="this.style.display='none'" />
+        <p>Gestão de Custos de Biomassa</p>
+        <span>Gestão de Contratos de Colheira/Originação</span>
+      </div>
+
+      <div class="nav-section">Cadastros</div>
+      <a class="nav-item" data-route="filiais">
+        <span class="nav-dot"></span>Filiais
+      </a>
+      <a class="nav-item" data-route="fornecedores">
+        <span class="nav-dot"></span>Parceiros de Negócio
+      </a>
+      <a class="nav-item" data-route="contratos">
+        <span class="nav-dot"></span>Contratos
+      </a>
+      <a class="nav-item" data-route="clientes">
+        <span class="nav-dot"></span>Clientes
+      </a>
+      <a class="nav-item" data-route="materiais">
+        <span class="nav-dot"></span>Materiais
+      </a>
+<a class="nav-item" data-route="fatores-conversao-florestal">
+        <span class="nav-dot"></span>Fatores de Conversão
+      </a>
+      <a class="nav-item" data-route="tabela-frete">
+        <span class="nav-dot"></span>Tabela de Frete
+      </a>
+      <a class="nav-item" data-route="contas-contabeis">
+        <span class="nav-dot"></span>Contas Contábeis
+      </a>
+      <a class="nav-item" data-route="prestacao-servico">
+        <span class="nav-dot"></span>Prestação de Serviço
+      </a>
+
+
+      <div class="nav-section">Planejamento</div>
+      <a class="nav-item" data-route="projecoes">
+        <span class="nav-dot"></span>Projeção de Compra
+      </a>
+
+      <div class="nav-section">Base de Dados</div>
+      <a class="nav-item" data-route="atualizacao-bases">
+        <span class="nav-dot"></span>Atualização das bases
+      </a>
+      <a class="nav-item" data-route="kob1">
+        <span class="nav-dot"></span>KOB1
+      </a>
+      <a class="nav-item" data-route="zcp015">
+        <span class="nav-dot"></span>ZCP015
+      </a>
+      <a class="nav-item" data-route="zsd033n">
+        <span class="nav-dot"></span>ZSD033N
+      </a>
+      <a class="nav-item" data-route="fbl1n">
+        <span class="nav-dot"></span>FBL1N
+      </a>
+      <a class="nav-item" data-route="zmm172">
+        <span class="nav-dot"></span>ZMM172
+      </a>
+      <a class="nav-item" data-route="sgf">
+        <span class="nav-dot"></span>SGF
+      </a>
+      <a class="nav-item" data-route="medicao-clientes">
+        <span class="nav-dot"></span>Medição Clientes
+      </a>
+
+      <div class="nav-section">Relatórios</div>
+      <a class="nav-item" data-route="gestao-contratos">
+        <span class="nav-dot"></span>Gestão de Contratos
+      </a>
+      <a class="nav-item" data-route="analises">
+        <span class="nav-dot"></span>Gestão de Custos de Entrada
+      </a>
+      <a class="nav-item" data-route="operacao-colheita">
+        <span class="nav-dot"></span>Operação de Colheita
+      </a>
+
+      <div class="nav-section">Administração</div>
+      <a class="nav-item" data-route="usuarios">
+        <span class="nav-dot"></span>Usuários
+      </a>
+
+      <div class="sidebar-footer">
+        <div style="display:flex;align-items:center;gap:6px">
+          <span id="api-status" class="status-dot"></span>
+          <span id="api-status-label">Conectando...</span>
+        </div>
+        <button id="btn-atualizar-global" title="Buscar dados atualizados do banco"
+                style="display:flex;align-items:center;gap:6px;background:none;border:1px solid var(--border);
+                border-radius:6px;cursor:pointer;color:var(--text2);font-size:11px;padding:5px 8px;width:100%">
+          <span>↺</span> Atualizar dados
+        </button>
+        <!-- Suíte de atualização das bases: rodando agora (com o passo) ou
+             como terminou a última — frontend/src/lib/indicador_suite.js. -->
+        <!-- Importar/remover desta máquina na fila de gravação
+             (frontend/src/lib/indicador_suite.js, evento biomassa:operacao). -->
+        <div id="operacao-status"></div>
+        <div id="suite-status" title="Atualização das bases (SGF, ZSD033N, ZCP015) — clique para abrir o painel"></div>
+        <!-- Progresso da sincronização (rede -> cópia local) — visível tanto
+             no clique manual acima quanto no sync automático pós-escrita
+             (ver core/db_sync.py/frontend/src/app.js::_iniciarPollSync).
+             Escondido por padrão, aparece só enquanto em_andamento=true. -->
+        <div id="sync-progress" style="display:none;font-size:10px;color:var(--text3)">
+          <div style="height:4px;border-radius:2px;background:var(--border2);overflow:hidden;margin-bottom:3px">
+            <div id="sync-progress-fill" style="height:100%;width:0%;background:var(--blue);
+                 border-radius:2px;transition:width .2s ease-out"></div>
+          </div>
+          <span id="sync-progress-label"></span>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
+          <span id="usuario-logado" style="font-size:11px;color:var(--text2);overflow:hidden;
+                text-overflow:ellipsis;white-space:nowrap;min-width:0"></span>
+          <button id="btn-logout" title="Sair" style="background:none;border:none;cursor:pointer;
+                  color:var(--text2);font-size:12px;flex-shrink:0;padding:2px 4px">⏻</button>
+        </div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <button id="sidebar-toggle" class="sidebar-toggle-btn" title="Expandir/Recolher menu">
+        <span class="sidebar-toggle-icon">‹</span>
+      </button>
+      <button id="btn-theme-toggle" class="theme-toggle-btn" title="Alternar tema claro/escuro">
+        <span id="theme-toggle-icon">🌙</span>
+      </button>
+      <!-- Zoom do app inteiro (todas as telas). Ver _initZoom em app.js. -->
+      <div id="zoom-ctrl" class="zoom-ctrl" role="group" aria-label="Zoom"
+           title="Zoom de todas as telas (também Ctrl + roda do mouse, Ctrl + / Ctrl − e Ctrl 0)">
+        <button type="button" data-zoom="-1" aria-label="Diminuir o zoom">−</button>
+        <button type="button" data-zoom="0" id="zoom-val" title="Voltar para 100%">100%</button>
+        <button type="button" data-zoom="1" aria-label="Aumentar o zoom">+</button>
+      </div>
+      <div id="tab-bar"></div>
+      <div id="screen-root"></div>
+    </main>
+  </div>
+
+  <!-- Modal global -->
+  <div id="modal-overlay" class="modal-overlay hidden">
+    <div id="modal-box" class="modal-box"></div>
+  </div>
+
+  <!-- Toast global -->
+  <div id="toast" class="toast hidden"></div>
+
+  <!-- Bibliotecas de terceiros vêm de frontend/vendor/ (cópias dos arquivos do
+       cdnjs, mesmas versões), NUNCA de CDN: nas máquinas de PRD o proxy da
+       empresa barra ou atrasa o cdnjs (falha de checagem de revogação do
+       certificado) — e com isso o print e os gráficos sumiam sem aviso.
+       Empacotadas junto com frontend/ no server_entry.spec. -->
+  <!-- Chart.js — só analises.js usa (guarda com `if (window.Chart)`); defer
+       evita bloquear o parse/primeira tela nas outras ~18 telas que não usam gráfico -->
+  <script defer src="/frontend/vendor/chart.umd.min.js"></script>
+  <script defer src="/frontend/vendor/chartjs-plugin-datalabels.min.js"></script>
+  <script type="module" src="/frontend/src/app.js"></script>
+</body>
+</html>

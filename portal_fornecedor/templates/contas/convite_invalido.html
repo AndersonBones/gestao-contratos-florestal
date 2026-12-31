@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block titulo %}Link inválido{% endblock %}
+{% block classe_pagina %}estreita{% endblock %}
+{% block conteudo %}
+<div class="card">
+  <h1>Este link não vale mais</h1>
+  <p>O link de acesso vale uma vez só e por poucos dias. {% if convite.usado_em %}Ele já foi usado — entre com o seu e-mail e senha.{% endif %}</p>
+  <p>Precisa de um novo? Peça à equipe de Originação de Biomassa da FS.</p>
+  <a class="btn btn-primario" href="{% url 'login' %}">Ir para o login</a>
+</div>
+{% endblock %}

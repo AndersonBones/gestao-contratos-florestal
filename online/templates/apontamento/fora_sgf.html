@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block titulo %}Nota fora do SGF{% endblock %}
+{% block conteudo %}
+<a href="{% url 'apontamento:cargas' %}" class="pequeno">← Cargas a apontar</a>
+<h1 style="margin-top:6px">NF {{ chave.nota }} · fora do SGF</h1>
+
+<div class="card">
+  <p style="margin-top:0">Esta nota <b>não está em nenhuma carga do SGF</b>. Se a venda foi feita fora do SGF,
+    escolha a fazenda de onde saiu a carga e aponte o talhão. Se é uma carga do SGF que ainda não chegou ao
+    Portal, volte e aguarde a próxima atualização.</p>
+  <div class="grade2">
+    <div>
+      <div class="muted pequeno">Emitente (CNPJ)</div><div>{{ cnpj }}</div>
+      <div class="muted pequeno" style="margin-top:6px">Série · emissão</div><div>{{ chave.serie }} · {{ chave.mes_ano }}</div>
+    </div>
+    <div>
+      <div class="muted pequeno">Chave de acesso</div><div class="pequeno" style="word-break:break-all">{{ chave.chave }}</div>
+    </div>
+  </div>
+</div>
+
+<form method="post" class="card">{% csrf_token %}
+  <input type="hidden" name="chave" value="{{ chave.chave }}">
+  <h2>De qual fazenda saiu a carga?</h2>
+  <div class="talhoes" role="radiogroup">
+    {% for o in opcoes %}
+    <div class="talhao-op">
+      <input type="radio" name="fazenda" id="f-{{ o.fazenda.jur_id }}" value="{{ o.fazenda.jur_id }}"
+             {% if unica == o.fazenda.jur_id %}checked{% endif %} required>
+      <label for="f-{{ o.fazenda.jur_id }}">
+        <div class="cod">{{ o.fazenda.nome }}</div>
+        <div class="info">{{ o.fazenda.numero_jur }}
+          {% if o.aviso %}<span class="selo selo-amber" title="Nenhuma carga desta fazenda tem nota deste CNPJ">emitente nunca faturou para ela</span>{% endif %}
+        </div>
+      </label>
+    </div>
+    {% endfor %}
+  </div>
+  <div class="rodape-fixo"><button class="btn btn-primario btn-grande" type="submit">Continuar para o apontamento</button></div>
+</form>
+{% endblock %}

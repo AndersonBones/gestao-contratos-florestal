@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% load formato %}
+{% block titulo %}Notificações{% endblock %}
+{% block conteudo %}
+<div class="cabecalho">
+  <h1>Notificações</h1>
+  {% if notificacoes_nao_lidas %}
+  <form method="post">{% csrf_token %}<button class="btn" type="submit">Marcar todas como lidas</button></form>
+  {% endif %}
+</div>
+{% for n in notificacoes %}
+<div class="card notificacao {% if not n.lida_em %}nao-lida{% endif %}">
+  {% with a=n.apontamento %}
+  {% if a %}
+  <div class="notif-topo">
+    <strong>{% if n.usuario_id == a.operador_id %}Apontamento {% if a.situacao == "APROVADO" %}aprovado{% elif a.situacao == "REPROVADO" %}reprovado{% else %}{{ a.get_situacao_display|lower }}{% endif %}{% else %}{{ a.motivos_texto|default:"Apontamento" }}{% endif %}</strong>
+    <span class="muted pequeno">{{ n.criada_em|date:"d/m H:i" }}</span>
+  </div>
+  <div class="notif-nf">
+    <span><b>NF {{ a.carga.numeros_nf }}</b></span>
+    <span>Emissão <b>{{ a.carga.data_nf|date:"d/m/Y"|default:"—" }}</b></span>
+    <span>{{ a.carga.fazenda.nome }}</span>
+    <span>{{ a.carga.volume_nf_m3|num }} m³</span>
+    {% include "apontamento/_situacao.html" %}
+  </div>
+  <div class="par-talhoes" role="group" aria-label="Talhão do SGF e talhão apontado">
+    <div class="talhao-caixa sgf {% if a.talhao_valido == a.talhao_sgf and a.situacao != 'PENDENTE' %}vale{% endif %}">
+      <div class="rot">Talhão SGF</div>
+      <div class="cod">{{ a.talhao_sgf|default:"—" }}</div>
+      {% if a.talhao_valido == a.talhao_sgf and a.situacao != "PENDENTE" %}<div class="tag">vale</div>{% endif %}
+    </div>
+    <div class="seta" aria-hidden="true">{% if a.talhao_apontado != a.talhao_sgf %}→{% else %}={% endif %}</div>
+    <div class="talhao-caixa apontado {% if a.talhao_apontado != a.talhao_sgf %}diferente{% endif %} {% if a.situacao == 'REPROVADO' %}recusado{% endif %}">
+      <div class="rot">Talhão apontado</div>
+      <div class="cod">{{ a.talhao_apontado }}</div>
+      {% if a.situacao == "APROVADO" or a.situacao == "CONFIRMADO" %}<div class="tag">vale</div>{% elif a.situacao == "REPROVADO" %}<div class="tag">recusado</div>{% endif %}
+    </div>
+  </div>
+  {% else %}
+  <div class="notif-topo"><strong>{{ n.titulo }}</strong><span class="muted pequeno">{{ n.criada_em|date:"d/m H:i" }}</span></div>
+  {% endif %}
+  {% endwith %}
+  {% if n.texto %}<div class="pequeno notif-texto">{{ n.texto }}</div>{% endif %}
+  {% if n.link %}<a class="btn notif-abrir" href="{{ n.link }}">Abrir</a>{% endif %}
+</div>
+{% empty %}
+<div class="card muted">Nenhuma notificação.</div>
+{% endfor %}
+{% endblock %}

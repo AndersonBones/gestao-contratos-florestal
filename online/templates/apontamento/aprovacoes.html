@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% load formato %}
+{% block titulo %}Aprovações{% endblock %}
+{% block conteudo %}
+{% if pode_escrever %}
+<h1>Aprovações de apontamento</h1>
+<p class="muted pequeno" style="margin-top:-6px">Apontamentos que caíram numa das <a href="{% url 'apontamento:regras' %}">regras de aprovação</a>
+  (talhão diferente do SGF, talhão já bloqueado e as que o Administrador ligou).
+  Aprovar: a carga passa a contar no talhão apontado. Reprovar: continua valendo o talhão do SGF; nota fora do SGF reprovada não entra em nenhum talhão.</p>
+{% else %}
+<h1>Minhas solicitações de aprovação</h1>
+<p class="muted pequeno" style="margin-top:-6px">Os seus apontamentos que foram para aprovação (ver as <a href="{% url 'apontamento:regras' %}">regras</a>)
+  e a decisão de cada um. Aprovado: a carga passa a contar no talhão que você apontou. Reprovado: continua valendo o talhão do SGF.</p>
+{% endif %}
+
+{% for a in pendentes %}
+<div class="card">
+  <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">
+    <strong>NF {{ a.carga.numeros_nf }} · {{ a.carga.fazenda.nome }}</strong>
+    <span>{% for m in a.lista_motivos %}<span class="selo selo-amber">{{ m.rotulo }}</span> {% endfor %}</span>
+  </div>
+  {% with ms=a.lista_motivos %}{% if ms.0.detalhe %}
+  <ul class="pequeno" style="margin:6px 0 0;padding-left:18px">
+    {% for m in ms %}{% if m.detalhe %}<li>{{ m.detalhe }}</li>{% endif %}{% endfor %}
+  </ul>
+  {% endif %}{% endwith %}
+  <div class="grade2" style="margin-top:8px">
+    <div>
+      <div class="muted pequeno">Talhão no SGF → apontado</div>
+      <div style="font-size:18px;font-weight:600">{{ a.talhao_sgf|default:"—" }} → {{ a.talhao_apontado }}</div>
+      <div class="pequeno">Volume da nota: {{ a.carga.volume_nf_m3|num }} m³
+        {% if a.talhao_destino %} · saldo do {{ a.talhao_apontado }} até o bloqueio: {{ a.talhao_destino.saldo_ate_bloqueio_m3|num }} m³{% endif %}</div>
+    </div>
+    <div>
+      <div class="muted pequeno">Apontado por</div>
+      <div>{{ a.operador.get_full_name|default:a.operador.username }} · {{ a.apontado_em|date:"d/m/Y H:i" }}</div>
+      <div class="pequeno">Carregamento: {{ a.carga.data_carregamento|date:"d/m H:i" }} · placa {{ a.placa|default:"não lida" }} · {{ a.carga.cliente }}</div>
+      <div class="pequeno" style="margin-top:4px">Placa: {% include "apontamento/_placa_foto.html" %}</div>
+      {% if a.observacao %}<div class="pequeno" style="margin-top:4px">“{{ a.observacao }}”</div>{% endif %}
+    </div>
+  </div>
+  {% if pode_escrever %}
+  <form method="post" action="{% url 'apontamento:decidir' a.pk %}" style="margin-top:10px">{% csrf_token %}
+    <div class="campo"><label for="j-{{ a.pk }}">Justificativa (obrigatória para reprovar)</label>
+      <textarea name="justificativa" id="j-{{ a.pk }}" maxlength="500"></textarea></div>
+    <div class="acoes">
+      <button class="btn btn-primario" name="decisao" value="aprovar" type="submit">Aprovar talhão {{ a.talhao_apontado }}</button>
+      <button class="btn btn-perigo" name="decisao" value="reprovar" type="submit">{% if a.carga.avulsa %}Reprovar (nota fora do inventário){% elif a.talhao_sgf == a.talhao_apontado %}Reprovar{% else %}Reprovar (manter {{ a.talhao_sgf|default:"SGF" }}){% endif %}</button>
+    </div>
+  </form>
+  {% endif %}
+</div>
+{% empty %}
+<div class="card muted">Nenhum apontamento aguardando aprovação.</div>
+{% endfor %}
+
+{% if decididos %}
+<h2 style="margin-top:18px">Decididos recentemente</h2>
+<div class="card rolagem">
+  <table class="tab tab-cartoes">
+    <thead><tr><th class="esq">NF</th><th class="esq">Decidido em</th><th class="esq">Fazenda</th>
+      <th class="esq">SGF → apontado</th><th class="esq">Situação</th><th class="esq">Por</th></tr></thead>
+    <tbody>
+    {% for a in decididos %}
+    <tr><td class="esq titulo-cartao" data-label="NF">NF {{ a.carga.numeros_nf }}</td>
+      <td class="esq" data-label="Decidido em">{{ a.decidido_em|date:"d/m/Y H:i" }}</td>
+      <td class="esq" data-label="Fazenda">{{ a.carga.fazenda.nome }}</td>
+      <td class="esq" data-label="SGF → apontado">{{ a.talhao_sgf }} → {{ a.talhao_apontado }}</td>
+      <td class="esq" data-label="Situação">{% include "apontamento/_situacao.html" %}</td>
+      <td class="esq" data-label="Por">{{ a.decidido_por.get_full_name|default:a.decidido_por.username }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+{% endblock %}

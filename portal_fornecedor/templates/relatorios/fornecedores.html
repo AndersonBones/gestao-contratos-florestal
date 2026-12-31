@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block titulo %}Fornecedores e acessos{% endblock %}
+{% block conteudo %}
+<div class="cabecalho">
+  <div><h1>Fornecedores e acessos</h1>
+    <p class="subtitulo" style="margin:0">O cadastro vem do app desktop. Convide quem do fornecedor vai acessar: o portal manda o link por e-mail, e ele vale uma vez.</p></div>
+  <form method="get" class="acoes"><input type="search" name="q" value="{{ q }}" placeholder="Nome ou BP" aria-label="Buscar"><button class="btn">Buscar</button></form>
+</div>
+<div class="card" style="padding:0"><div class="tabela-wrap"><table class="tabela">
+  <thead><tr><th>Fornecedor</th><th>Usuários</th><th>Convites</th><th></th></tr></thead>
+  <tbody>
+  {% for f in fornecedores %}
+  <tr>
+    <td data-rot="Fornecedor"><b>{{ f.nome }}</b><div class="pequeno muted">BP {{ f.bp }}{% if f.documento %} · {{ f.documento_formatado }}{% else %} · <span style="color:var(--red)">sem CNPJ/CPF</span>{% endif %}</div></td>
+    <td data-rot="Usuários">
+      {% for p in f.usuarios.all %}
+      <div class="acoes pequeno">{{ p.usuario.email }}{% if not p.usuario.is_active %} <span class="muted">(desativado)</span>{% else %}
+        <form method="post" action="{% url 'relatorios:desativar_usuario' f.pk p.usuario_id %}" onsubmit="return confirm('Desativar o acesso de {{ p.usuario.email|escapejs }}?')">{% csrf_token %}<button class="btn btn-pequeno btn-perigo">Desativar</button></form>{% endif %}</div>
+      {% empty %}<span class="pequeno muted">nenhum</span>{% endfor %}
+    </td>
+    <td data-rot="Convites" class="pequeno">
+      {% for c in f.convites.all|slice:":3" %}<div>{{ c.email }} — {% if c.usado_em %}usado {{ c.usado_em|date:"d/m" }}{% elif c.valido %}{% if c.enviado_em %}enviado {{ c.enviado_em|date:"d/m" }} · {% elif c.erro_envio %}<span style="color:var(--red)" title="{{ c.erro_envio }}">e-mail não saiu</span> · {% endif %}válido até {{ c.expira_em|date:"d/m" }}{% else %}vencido{% endif %}</div>{% empty %}<span class="muted">—</span>{% endfor %}
+    </td>
+    <td><a class="btn btn-pequeno btn-primario" href="{% url 'relatorios:convidar' f.pk %}">Convidar</a></td>
+  </tr>
+  {% empty %}
+  <tr><td colspan="4" class="muted">Nenhum fornecedor ainda — o desktop envia o cadastro ao publicar.</td></tr>
+  {% endfor %}
+  </tbody>
+</table></div></div>
+{% endblock %}

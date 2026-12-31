@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% load formato %}
+{% block titulo %}Notas pendentes{% endblock %}
+{% block conteudo %}
+{% comment %}Notas pendentes (13/12/2026, só o Administrador): notas não entregues há mais de
+   alguns dias, pela causa provável que o desktop manda no retrato (operacao/pendencias.py).{% endcomment %}
+<div class="cabecalho" style="align-items:baseline;justify-content:flex-start;column-gap:12px;flex-wrap:wrap">
+  <h1 style="margin:0">Notas pendentes</h1>
+  <span class="muted pequeno">Notas não entregues carregadas há mais de {{ dias_sel }} dia(s) · {{ total }} carga(s) · {{ total_m3|num:0 }} m³ · o motivo vem do desktop (ZCP015 e Medição Clientes)</span>
+</div>
+
+<form class="filtros" method="get">
+  <select name="fazenda" onchange="this.form.submit()" aria-label="Fazenda">
+    <option value="">Fazenda: todas</option>
+    {% for f in fazendas %}<option value="{{ f.jur_id }}" {% if fazenda_sel == f.jur_id|stringformat:"d" %}selected{% endif %}>{{ f.nome }} ({{ f.numero_jur }})</option>{% endfor %}
+  </select>
+  <select name="dias" onchange="this.form.submit()" aria-label="Carregadas há mais de">
+    {% for d in dias_opcoes %}<option value="{{ d }}" {% if d == dias_sel %}selected{% endif %}>{% if d %}Carregadas há mais de {{ d }} dias{% else %}Todas as não entregues{% endif %}</option>{% endfor %}
+  </select>
+  {% if causa_sel %}<input type="hidden" name="causa" value="{{ causa_sel }}">{% endif %}
+  <noscript><button class="btn" type="submit">Filtrar</button></noscript>
+  {% if linhas %}<a class="btn" style="margin-left:auto" title="Excel com as notas listadas (respeita os filtros)"
+     href="?fazenda={{ fazenda_sel }}&dias={{ dias_sel }}&causa={{ causa_sel }}&formato=xlsx">↓ Exportar Excel</a>{% endif %}
+</form>
+
+{% if resumo %}
+<div class="metricas">
+  {% for k, r, e, cor, n, m3 in resumo %}
+  <a class="metrica" href="?fazenda={{ fazenda_sel }}&dias={{ dias_sel }}{% if causa_sel != k %}&causa={{ k }}{% endif %}"
+     title="{{ e }}" style="text-decoration:none;color:inherit;{% if causa_sel == k %}outline:2px solid var(--primary);{% endif %}">
+    <div class="rot"><span class="selo selo-{{ cor }}">{{ r }}</span></div>
+    <div class="val">{{ n }}</div><div class="sub">carga(s) · {{ m3|num:0 }} m³</div>
+  </a>
+  {% endfor %}
+</div>
+{% endif %}
+
+{% if causa_sel %}
+<p class="pequeno">Mostrando só <b>{{ rotulo_causa }}</b> · <a href="?fazenda={{ fazenda_sel }}&dias={{ dias_sel }}">ver todas</a></p>
+{% endif %}
+
+{% if linhas %}
+<form method="post" id="form-carimbar">{% csrf_token %}
+<div class="card rolagem">
+  <table class="tab tab-cartoes">
+    <thead><tr>
+      <th>{% if algum_carimbavel %}<input type="checkbox" id="marcar-todas" aria-label="Marcar todas" title="Marcar todas as que podem ser carimbadas">{% endif %}</th>
+      <th class="esq">Causa</th><th class="esq">NF</th><th class="esq">Fazenda · talhão</th><th class="esq">Carregamento</th>
+      <th class="esq">Romaneio</th><th class="esq">Destino</th><th>Volume NF (m³)</th><th class="esq">Pista (desktop)</th></tr></thead>
+    <tbody>
+    {% for l in linhas %}{% with c=l.carga %}
+    <tr>
+      <td data-label="Carimbar">{% if l.pode_carimbar %}<input type="checkbox" name="id_sgf" value="{{ c.id_sgf }}" class="marcar" aria-label="Carimbar a NF {{ c.numeros_nf }}" {% if l.causa == "COMPLEMENTO" and causa_sel == "COMPLEMENTO" %}checked{% endif %}>{% elif l.apontada %}<span class="muted pequeno" title="Já apontada no campo: não pode virar complemento">apontada</span>{% endif %}</td>
+      <td class="esq" data-label="Causa"><span class="selo selo-{{ l.cor }}">{{ l.rotulo }}</span></td>
+      <td class="esq titulo-cartao" data-label="NF">NF {{ c.numeros_nf }}
+        <div class="pequeno muted">{{ c.data_nf|default:"" }}</div></td>
+      <td class="esq" data-label="Fazenda · talhão">{{ c.fazenda.nome }} · {{ c.talhao_sgf|default:"—" }}</td>
+      <td class="esq" data-label="Carregamento">{{ c.data_carregamento|date:"d/m/Y"|default:"—" }}{% if l.dias is not None %}<div class="pequeno muted">há {{ l.dias }} dia(s)</div>{% endif %}</td>
+      <td class="esq" data-label="Romaneio">{{ c.romaneio_sap|default:"—" }}{% if c.romaneio_sgf %}<div class="pequeno muted">SGF {{ c.romaneio_sgf }}</div>{% endif %}</td>
+      <td class="esq" data-label="Destino"><span class="selo selo-{% if l.fs %}blue{% else %}gray{% endif %}">{% if l.fs %}FS{% else %}Cliente{% endif %}</span> {{ c.cliente|default:"—" }}</td>
+      <td data-label="Volume NF (m³)">{{ c.volume_nf_m3|num }}</td>
+      <td class="esq pequeno" data-label="Pista (desktop)">{{ l.texto|default:"—" }}</td>
+    </tr>
+    {% endwith %}{% endfor %}
+    </tbody>
+  </table>
+</div>
+{% if algum_carimbavel %}
+<div class="filtros" style="margin-top:12px">
+  <button type="submit" class="btn btn-primario" id="btn-carimbar" disabled>Carimbar marcadas como nota de complemento</button>
+  <span class="muted pequeno">Sai da lista de apontamento e das contagens; desfaz pela tela da carga, no Apontamento.</span>
+</div>
+{% endif %}
+</form>
+<script>
+(function () {
+  const form = document.getElementById('form-carimbar');
+  const btn = document.getElementById('btn-carimbar');
+  if (!form || !btn) return;
+  const caixas = () => Array.from(form.querySelectorAll('input.marcar'));
+  const atualizar = () => {
+    const n = caixas().filter(c => c.checked).length;
+    btn.disabled = !n;
+    btn.textContent = n ? `Carimbar ${n} como nota de complemento` : 'Carimbar marcadas como nota de complemento';
+  };
+  form.addEventListener('change', atualizar);
+  const todas = document.getElementById('marcar-todas');
+  if (todas) todas.addEventListener('change', () => { caixas().forEach(c => { c.checked = todas.checked; }); atualizar(); });
+  form.addEventListener('submit', (ev) => {
+    const n = caixas().filter(c => c.checked).length;
+    if (!confirm(`Carimbar ${n} carga(s) como nota de complemento?`)) ev.preventDefault();
+  });
+  atualizar();
+})();
+</script>
+{% else %}
+<div class="card muted">Nenhuma nota pendente{% if causa_sel %} em {{ rotulo_causa }}{% endif %} com esses filtros.</div>
+{% endif %}
+{% endblock %}

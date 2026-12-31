@@ -1,0 +1,186 @@
+{% extends "base.html" %}
+{% load static %}
+{% block titulo %}{{ doc.get_tipo_display }} {{ doc.rotulo_competencia }}{% endblock %}
+{% block conteudo %}
+<a class="voltar" href="{% if perfil.equipe %}{% url 'relatorios:painel' %}?competencia={{ doc.competencia }}{% else %}{% url 'relatorios:meus' %}{% endif %}">← Voltar</a>
+<div class="cabecalho">
+  <div>
+    <h1>{{ doc.get_tipo_display }} — {{ doc.rotulo_competencia }}</h1>
+    <p class="subtitulo" style="margin:0">{{ doc.fornecedor.nome }} · BP {{ doc.fornecedor.bp }}{% if doc.recorte %} · {{ doc.recorte }}{% endif %}
+      · versão {{ doc.versao }}, publicada em {{ doc.publicado_em|date:"d/m/Y H:i" }}</p>
+  </div>
+  <span class="pill {{ doc.pill.0 }}">{{ doc.pill.1 }}</span>
+</div>
+
+{% if not doc.ativo %}
+<div class="msg warning">Esta versão foi substituída em {{ doc.substituido_em|date:"d/m/Y H:i" }}.
+  {% if atual %}<a href="{% url 'relatorios:documento' atual.pk %}">Abrir a versão atual (v{{ atual.versao }})</a>.{% endif %}</div>
+{% endif %}
+
+<div class="card">
+  <div class="acoes" style="margin-bottom:10px">
+    <a class="btn btn-primario so-celular" href="{% url 'relatorios:arquivo' doc.pk %}" target="_blank" rel="noopener">Abrir o PDF</a>
+    <a class="btn" href="{% url 'relatorios:arquivo' doc.pk %}?baixar=1">Baixar PDF</a>
+    <span class="pequeno muted nome-arquivo">{{ doc.nome_arquivo }}</span>
+  </div>
+  {# No celular o PDF dentro da página não aparece: lá fica o botão "Abrir o PDF".
+     O src só é posto no computador — um iframe escondido seria baixado mesmo
+     assim e marcaria "visto" sem a pessoa ter aberto o PDF. #}
+  <iframe class="visualizador so-computador" id="visualizador" data-src="{% url 'relatorios:arquivo' doc.pk %}" title="Relatório em PDF"></iframe>
+  <script>
+    (function () {
+      var f = document.getElementById('visualizador');
+      if (window.matchMedia('(min-width: 721px)').matches) f.src = f.dataset.src;
+    })();
+  </script>
+</div>
+
+{% if pode_agir %}
+{% if doc.exige_assinatura and doc.situacao != "ASSINADO" and doc.situacao != "EM_ANALISE" %}
+<h2 class="titulo-secao">Concordo — assinar com o certificado digital</h2>
+<div class="grade-2">
+  <div class="card" id="assinar-aqui" data-csrf="{{ csrf_token }}"
+       data-preparar="{% url 'relatorios:assinar_preparar' doc.pk %}"
+       data-concluir="{% url 'relatorios:assinar_concluir' doc.pk %}">
+    <h2>Assinar aqui</h2>
+    <p class="pequeno muted">Com o certificado digital A1 (arquivo <b>.pfx</b> ou <b>.p12</b>). O arquivo e a senha
+      não saem do seu computador: a assinatura é feita no seu navegador.</p>
+    <div class="campo">
+      <div class="linha-cert">
+        <button class="btn" type="button" id="cert-escolher">Escolher o arquivo do certificado</button>
+        <span class="pequeno" id="cert-nome">Nenhum certificado escolhido</span>
+      </div>
+      <input type="file" id="cert-arquivo" accept=".pfx,.p12,application/x-pkcs12" hidden>
+    </div>
+    <div class="campo">
+      <label for="cert-senha">Senha do certificado</label>
+      <input type="password" id="cert-senha" autocomplete="off">
+    </div>
+    <button class="btn btn-primario" type="button" id="cert-assinar">Assinar o relatório</button>
+    <p class="assinar-status" id="assinar-status" role="status" aria-live="polite"></p>
+    <details class="ajuda-cert">
+      <summary>Onde está meu certificado?</summary>
+      <p>O certificado A1 é um arquivo <b>.pfx</b> ou <b>.p12</b> que a certificadora (Soluti, Safeweb, Certisign…)
+        entrega na emissão. Procure na pasta Downloads, num pen drive ou no e-mail da emissão — muitas vezes
+        quem guarda o arquivo é o contador.</p>
+      <p><b>Se o certificado só está instalado no Windows</b> (você assina pelo Adobe sem escolher arquivo),
+        dá para gerar o arquivo:</p>
+      <ol>
+        <li>Aperte <b>Windows + R</b>, digite <b>certmgr.msc</b> e Enter.</li>
+        <li>Abra <b>Pessoal → Certificados</b>.</li>
+        <li>Clique com o botão direito no certificado da empresa → <b>Todas as tarefas → Exportar</b>.</li>
+        <li>Escolha <b>Sim, exportar a chave privada</b> e o formato <b>.PFX</b>.</li>
+        <li>Defina uma senha e salve o arquivo.</li>
+      </ol>
+      <p>Se a opção de exportar a chave privada aparecer apagada, o certificado não permite exportação:
+        use o <b>Assinar no Adobe</b>, ao lado. O mesmo vale para certificado em token, cartão (A3) ou em nuvem.</p>
+      <p class="muted">No Edge e no Chrome o portal lembra qual arquivo você escolheu: da próxima vez, é só a senha.
+        A senha nunca é guardada.</p>
+    </details>
+  </div>
+  <div class="card">
+    <h2>Assinar no Adobe</h2>
+    <p class="pequeno muted">Para quem assina com o certificado instalado, token ou cartão.</p>
+    <ol class="passos pequeno">
+      <li><a href="{% url 'relatorios:arquivo' doc.pk %}?baixar=1">Baixe o PDF</a>.</li>
+      <li>Abra no Adobe e assine com o certificado digital ICP-Brasil, sem editar o arquivo
+        (Ferramentas → Certificados → Assinar digitalmente).</li>
+      <li>Arraste aqui o PDF assinado, ou escolha o arquivo (até {{ limite_mb }} MB).</li>
+    </ol>
+    <form method="post" action="{% url 'relatorios:enviar_assinado' doc.pk %}" enctype="multipart/form-data">{% csrf_token %}
+      <label class="zona-pdf" id="zona-pdf">
+        <input type="file" name="pdf" accept="application/pdf,.pdf" required>
+        <span>Arraste o PDF assinado para cá<br><span class="pequeno muted">ou clique para escolher</span></span>
+        <span class="pequeno" id="zona-pdf-nome"></span>
+      </label>
+      <button class="btn btn-primario" type="submit">Enviar PDF assinado</button>
+    </form>
+  </div>
+</div>
+<script src="{% static 'vendor/forge-1.3.1.min.js' %}"></script>
+<script src="{% static 'assinar.js' %}"></script>
+{% endif %}
+<div class="grade-2">
+  {% if doc.situacao != "ASSINADO" and doc.situacao != "EM_ANALISE" and doc.situacao != "CONTESTADO" %}
+  <div class="card">
+    <h2>Não concordo</h2>
+    <p class="pequeno muted">Diga o que não confere (romaneio, volume, preço, nota…). A equipe da FS responde aqui
+      e, se for o caso, publica uma versão corrigida.</p>
+    <form method="post" action="{% url 'relatorios:contestar' doc.pk %}">{% csrf_token %}
+      <div class="campo"><textarea name="texto" required minlength="10" maxlength="5000"></textarea></div>
+      <button class="btn btn-perigo" type="submit">Enviar contestação</button>
+    </form>
+  </div>
+  {% endif %}
+</div>
+{% endif %}
+
+{% if assinaturas %}
+<div class="card">
+  <h2>Assinaturas enviadas</h2>
+  <div class="tabela-wrap"><table class="tabela">
+    <thead><tr><th>Enviado</th><th>Assinado por</th><th>Situação</th><th>Observação</th><th></th></tr></thead>
+    <tbody>
+    {% for a in assinaturas %}
+    <tr>
+      <td data-rot="Enviado">{{ a.enviado_em|date:"d/m/Y H:i" }}<div class="pequeno muted">{{ a.get_forma_display }}</div>{% if perfil.equipe %}<div class="pequeno muted">{{ a.enviado_por.email }} · {{ a.ip }}</div>{% endif %}</td>
+      <td data-rot="Assinado por">{{ a.signatario_nome|default:"—" }}{% if a.signatario_cnpj or a.signatario_cpf %}<div class="pequeno muted">{% if a.signatario_cnpj %}CNPJ {{ a.signatario_cnpj }}{% else %}CPF {{ a.signatario_cpf }}{% endif %}{% if a.assinado_em %} · {{ a.assinado_em|date:"d/m/Y H:i" }}{% endif %}</div>{% endif %}</td>
+      <td data-rot="Situação"><span class="pill {% if a.situacao == 'VALIDA' %}ASSINADO{% elif a.situacao == 'RECUSADA' %}CONTESTADO{% else %}EM_ANALISE{% endif %}">{{ a.get_situacao_display }}</span>
+        {% if a.decidido_por %}<div class="pequeno muted">por {{ a.decidido_por }}</div>{% endif %}</td>
+      <td data-rot="Observação" class="pequeno" style="white-space:pre-line">{{ a.motivo|default:"—" }}</td>
+      <td><a class="btn btn-pequeno" href="{% url 'relatorios:arquivo_assinado' a.pk %}">PDF assinado</a></td>
+    </tr>
+    {% if perfil.equipe and a.situacao == "EM_ANALISE" and doc.ativo %}
+    <tr><td colspan="5">
+      <form method="post" action="{% url 'relatorios:decidir' a.pk %}" class="acoes">{% csrf_token %}
+        <input type="hidden" name="voltar" value="{{ request.get_full_path }}">
+        <input type="text" name="motivo" placeholder="Motivo / observação (obrigatório para reprovar)" style="flex:1;min-width:220px">
+        <button class="btn btn-primario btn-pequeno" name="decisao" value="aprovar">Aprovar</button>
+        <button class="btn btn-perigo btn-pequeno" name="decisao" value="reprovar">Reprovar</button>
+      </form>
+    </td></tr>
+    {% endif %}
+    {% endfor %}
+    </tbody>
+  </table></div>
+</div>
+{% endif %}
+
+{% if contestacoes %}
+<div class="card">
+  <h2>Contestações</h2>
+  {% for c in contestacoes %}
+  <div style="border-top:1px solid var(--border);padding:10px 0">
+    <div class="pequeno muted">{{ c.autor.get_full_name|default:c.autor.email }} em {{ c.criado_em|date:"d/m/Y H:i" }}</div>
+    <div style="white-space:pre-line">{{ c.texto }}</div>
+    {% if c.respondido_em %}
+    <div class="msg info" style="margin:8px 0 0"><div class="pequeno">Resposta da FS ({{ c.respondido_por }}, {{ c.respondido_em|date:"d/m/Y H:i" }}):</div>
+      <div style="white-space:pre-line;font-weight:400">{{ c.resposta }}</div></div>
+    {% elif perfil.equipe %}
+    <form method="post" action="{% url 'relatorios:responder' c.pk %}" style="margin-top:8px">{% csrf_token %}
+      <input type="hidden" name="voltar" value="{{ request.get_full_path }}">
+      <div class="campo"><textarea name="resposta" required placeholder="Resposta ao fornecedor"></textarea></div>
+      <button class="btn btn-primario btn-pequeno" type="submit">Responder</button>
+    </form>
+    {% else %}
+    <div class="pequeno muted" style="margin-top:6px">Aguardando resposta da FS.</div>
+    {% endif %}
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+
+<div class="card">
+  <h2>Histórico do documento</h2>
+  <ul class="trilha">
+    {% for e in eventos %}
+    <li><b>{{ e.em|date:"d/m/Y H:i" }}</b> — {{ e.get_tipo_display }}{% if e.usuario %} · {{ e.usuario }}{% endif %}{% if perfil.equipe and e.ip %} · {{ e.ip }}{% endif %}
+      {% if e.detalhe %}<div class="pequeno muted">{{ e.detalhe }}</div>{% endif %}</li>
+    {% endfor %}
+  </ul>
+  {% if versoes|length > 1 %}
+  <p class="pequeno" style="margin-top:10px">Versões:
+    {% for v in versoes %}<a href="{% url 'relatorios:documento' v.pk %}">v{{ v.versao }}</a>{% if v.ativo %} (atual){% endif %}{% if not forloop.last %} · {% endif %}{% endfor %}</p>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block titulo %}Painel {{ comp_rotulo }}{% endblock %}
+{% block conteudo %}
+<div class="cabecalho">
+  <div>
+    <h1>Painel do mês</h1>
+    <p class="subtitulo" style="margin:0">Situação de cada relatório publicado. Publicação é feita pelo app desktop.</p>
+  </div>
+  <form method="get" class="acoes">
+    <select name="competencia" onchange="this.form.submit()" aria-label="Mês">
+      {% for c, r in competencias %}<option value="{{ c }}" {% if c == comp %}selected{% endif %}>{{ r }}</option>{% empty %}<option>Nenhum mês publicado</option>{% endfor %}
+    </select>
+    <input type="hidden" name="filtro" value="{{ filtro }}">
+  </form>
+</div>
+
+<div class="cards">
+  <a href="?competencia={{ comp }}"><div class="num {% if not filtro %}ativo{% endif %}"><b>{{ cont.total }}</b><span>Documentos publicados</span></div></a>
+  <a href="?competencia={{ comp }}&filtro=nao_visto"><div class="num {% if filtro == 'nao_visto' %}ativo{% endif %}"><b>{{ cont.nao_visto }}</b><span>Não abertos</span></div></a>
+  <a href="?competencia={{ comp }}&filtro=assinar"><div class="num {% if filtro == 'assinar' %}ativo{% endif %}"><b>{{ cont.assinar }}</b><span>Aguardando assinatura</span></div></a>
+  <a href="?competencia={{ comp }}&filtro=analise"><div class="num {% if filtro == 'analise' %}ativo{% endif %}"><b>{{ cont.analise }}</b><span>Assinatura em análise</span></div></a>
+  <a href="?competencia={{ comp }}&filtro=contestado"><div class="num {% if filtro == 'contestado' %}ativo{% endif %}"><b>{{ cont.contestado }}</b><span>Contestados</span></div></a>
+  <a href="?competencia={{ comp }}&filtro=concluido"><div class="num {% if filtro == 'concluido' %}ativo{% endif %}"><b>{{ cont.concluido }}</b><span>Concluídos</span></div></a>
+</div>
+
+<div class="card" style="padding:0">
+  <div class="tabela-wrap"><table class="tabela">
+    <thead><tr><th>Fornecedor</th><th>Documentos</th><th>Acesso</th></tr></thead>
+    <tbody>
+    {% for f, recorte, docs, tem_usuario in linhas %}
+    <tr>
+      <td data-rot="Fornecedor"><b>{{ f.nome }}</b><div class="pequeno muted">BP {{ f.bp }}{% if recorte %} · {{ recorte }}{% endif %}</div></td>
+      <td data-rot="Documentos">
+        {% for d in docs %}
+        <div class="acoes" style="margin-bottom:4px">
+          <a href="{% url 'relatorios:documento' d.pk %}">{{ d.get_tipo_display }}{% if d.versao > 1 %} v{{ d.versao }}{% endif %}</a>
+          <span class="pill {{ d.pill.0 }}">{{ d.pill.1 }}</span>
+          {% if d.visto_em %}<span class="pequeno muted">aberto {{ d.visto_em|date:"d/m H:i" }}</span>{% endif %}
+        </div>
+        {% endfor %}
+      </td>
+      <td data-rot="Acesso">{% if tem_usuario %}<span class="pequeno">com usuário</span>{% else %}<a class="btn btn-pequeno" href="{% url 'relatorios:convidar' f.pk %}">Convidar</a>{% endif %}</td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="3" class="muted">Nada neste filtro.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</div>
+{% endblock %}

@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block titulo %}Termos de uso{% endblock %}
+{% block conteudo %}
+{% comment %}
+  MINUTA — revisar com o Jurídico da FS antes de colocar o portal no ar.
+{% endcomment %}
+<div class="card" style="max-width:820px">
+  <h1>Termos de uso do Portal do Fornecedor</h1>
+  <ol class="passos">
+    <li><b>Finalidade.</b> O portal é o canal pelo qual a FS disponibiliza ao fornecedor os relatórios mensais de
+      recebimento e faturamento de biomassa, o relatório financeiro e, quando houver, o fechamento de bonificação,
+      e pelo qual o fornecedor manifesta concordância (assinatura) ou discordância (contestação).</li>
+    <li><b>Acesso pessoal.</b> O acesso é individual, pelo e-mail e senha criados pelo próprio usuário. O fornecedor
+      responde pelo uso dos acessos que pediu à FS e deve avisar quando alguém deixar de representá-lo.</li>
+    <li><b>Assinatura.</b> A concordância com um relatório se dá pelo envio do PDF publicado assinado com certificado
+      digital ICP-Brasil do fornecedor ou de seu representante (MP 2.200-2/2001). O portal confere a integridade do
+      documento e o titular do certificado.</li>
+    <li><b>Registro.</b> Ficam registrados data, hora, usuário e endereço de rede de cada publicação, abertura,
+      envio de assinatura e contestação, como trilha do documento.</li>
+    <li><b>Versões.</b> Se a FS corrigir um relatório, a nova versão substitui a anterior, que continua no histórico.</li>
+    <li><b>Confidencialidade e dados pessoais.</b> As informações do portal são confidenciais entre a FS e o
+      fornecedor. Os dados pessoais dos usuários são tratados só para operar o portal, conforme a LGPD.</li>
+  </ol>
+</div>
+{% endblock %}

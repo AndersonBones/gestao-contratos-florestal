@@ -1,0 +1,30 @@
+{% load formato %}
+{# Tabela de apontamentos: Meus apontamentos e Apontamentos da equipe. #}
+<div class="card rolagem">
+  <table class="tab tab-cartoes">
+    <thead><tr>
+      <th class="esq">NF</th><th class="esq">Apontado em</th><th class="esq">Fazenda</th>
+      <th class="esq">Talhão SGF</th><th class="esq">Talhão apontado</th><th class="esq">Placa</th><th>Volume NF (m³)</th>
+      <th class="esq">Situação</th><th class="esq">Operador</th><th class="esq">Decisão</th><th class="esq">Observação</th>
+    </tr></thead>
+    <tbody>
+    {% for a in pagina %}
+    <tr>
+      <td class="esq titulo-cartao" data-label="NF">NF {{ a.carga.numeros_nf }}</td>
+      <td class="esq" data-label="Apontado em">{{ a.apontado_em|date:"d/m/Y H:i" }}</td>
+      <td class="esq" data-label="Fazenda">{{ a.carga.fazenda.nome }}</td>
+      <td class="esq" data-label="Talhão SGF">{{ a.talhao_sgf|default:"—" }}</td>
+      <td class="esq" data-label="Talhão apontado" {% if a.talhao_apontado != a.talhao_sgf %}style="font-weight:600"{% endif %}>{{ a.talhao_apontado }}</td>
+      <td class="esq" data-label="Placa" style="white-space:normal">{% include "apontamento/_placa_foto.html" %}</td>
+      <td data-label="Volume NF">{{ a.carga.volume_nf_m3|num }} m³</td>
+      <td class="esq" data-label="Situação">{% include "apontamento/_situacao.html" %}</td>
+      <td class="esq" data-label="Operador">{{ a.operador.get_full_name|default:a.operador.username }}</td>
+      <td class="esq" data-label="Decisão">{% if a.decidido_por %}{{ a.decidido_por.get_full_name|default:a.decidido_por.username }} · {{ a.decidido_em|date:"d/m H:i" }}{% else %}—{% endif %}</td>
+      <td class="esq" data-label="Observação" style="white-space:normal;min-width:180px">{{ a.observacao|default:"—" }}{% if a.justificativa %}<div class="muted">{{ a.justificativa }}</div>{% endif %}</td>
+    </tr>
+    {% empty %}
+    <tr><td class="esq muted" colspan="11">Nenhum apontamento{% if filtros %} com esse filtro{% endif %}.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>

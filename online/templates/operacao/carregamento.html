@@ -1,0 +1,138 @@
+{% extends "base.html" %}
+{% load formato static %}
+{% block titulo %}Carregamento{% endblock %}
+{% block conteudo %}
+<div class="cabecalho" style="align-items:baseline;column-gap:12px">
+  <div><h1 style="display:inline;margin-right:10px">Carregamento</h1>
+    <span class="muted pequeno">Notas apontadas no campo · volume da nota (m³) · data do apontamento</span></div>
+  <button type="button" class="btn btn-whatsapp" data-compartilhar="texto-mes"
+          title="Compartilhar o resumo do mês no WhatsApp (texto)">📤 WhatsApp</button>
+</div>
+<textarea id="texto-mes" hidden readonly>{{ texto_mes }}</textarea>
+
+<form class="filtros" method="get">
+  <select name="fazenda" onchange="this.form.submit()" aria-label="Fazenda">
+    <option value="">Fazenda: todas</option>
+    {% for f in fazendas %}<option value="{{ f.jur_id }}" {% if fazenda_sel == f.jur_id|stringformat:"d" %}selected{% endif %}>{{ f.nome }} ({{ f.numero_jur }})</option>{% endfor %}
+  </select>
+  <label for="mes">Mês</label>
+  <input type="month" id="mes" name="mes" value="{{ mes }}" onchange="this.form.submit()">
+  <noscript><button class="btn" type="submit">Filtrar</button></noscript>
+</form>
+
+<div class="metricas">
+  <div class="metrica"><div class="rot">Hoje</div><div class="val">{{ hoje.m3|num }} m³</div><div class="sub">{{ hoje.cargas }} carga(s)</div></div>
+  <div class="metrica"><div class="rot">No mês ({{ mes_rotulo }})</div><div class="val">{{ total.m3|num }} m³</div><div class="sub">{{ total.cargas }} carga(s) em {{ dias_com_carga }} dia(s)</div></div>
+  <div class="metrica"><div class="rot">Média por dia carregado</div><div class="val">{{ media_dia_m3|num }} m³</div><div class="sub">no mês</div></div>
+  <div class="metrica"><div class="rot">Entregue (medido)</div><div class="val" style="color:var(--green)">{{ total.medido_m3|num }} m³</div><div class="sub" title="Volume medido na entrega: chipmeter (ZCP015), Medição Clientes, ticket ou complementar">{{ total.entregues }} NF já recebida(s) · {{ total.entregue_m3|num }} m³ na nota</div></div>
+  <div class="metrica"><div class="rot">Em trânsito</div><div class="val" {% if total.transito %}style="color:var(--amber)"{% endif %}>{{ total.transito_m3|num }} m³</div><div class="sub">{{ total.transito }} NF ainda não entregue(s)</div></div>
+  <div class="metrica"><div class="rot">Aguardando aprovação</div><div class="val">{{ total.pendentes }}</div><div class="sub">talhão diferente / bloqueado</div></div>
+</div>
+
+<div class="grade2">
+  <div class="card rolagem">
+    <h2>Por dia — {{ mes_rotulo }}</h2>
+    <table class="tab">
+      <thead><tr><th class="esq">Dia</th><th>Cargas</th><th>m³</th><th title="Volume da nota das cargas já entregues">Entregue · nota (m³)</th><th title="Volume medido na entrega: chipmeter (ZCP015), Medição Clientes, ticket ou complementar">Entregue · medido (m³)</th><th>Em trânsito (m³)</th></tr></thead>
+      <tbody>
+      {% for dia, x in por_dia %}
+      <tr {% if dia_sel == dia|date:"Y-m-d" %}style="background:var(--primary-soft)"{% endif %}>
+        <td class="esq"><a href="?fazenda={{ fazenda_sel }}&mes={{ mes }}&dia={{ dia|date:'Y-m-d' }}#notas">{{ dia|date:"d/m D" }}</a></td>
+        <td>{{ x.cargas }}</td><td>{{ x.m3|num }}</td><td>{{ x.entregue_m3|num }}</td><td>{{ x.medido_m3|num }}</td>
+        <td {% if x.transito_m3 %}style="color:var(--amber)"{% endif %}>{{ x.transito_m3|num }}</td>
+      </tr>
+      {% empty %}
+      <tr><td class="esq muted" colspan="6">Nenhuma carga apontada neste mês.</td></tr>
+      {% endfor %}
+      </tbody>
+      {% if por_dia %}<tfoot><tr class="total"><td class="esq">Total</td><td>{{ total.cargas }}</td><td>{{ total.m3|num }}</td>
+        <td>{{ total.entregue_m3|num }}</td><td>{{ total.medido_m3|num }}</td><td>{{ total.transito_m3|num }}</td></tr></tfoot>{% endif %}
+    </table>
+  </div>
+
+  <div class="card rolagem">
+    <h2>Por mês — últimos 12</h2>
+    <table class="tab">
+      <thead><tr><th class="esq">Mês</th><th>Cargas</th><th>m³</th><th title="Volume da nota das cargas já entregues">Entregue · nota (m³)</th><th title="Volume medido na entrega: chipmeter (ZCP015), Medição Clientes, ticket ou complementar">Entregue · medido (m³)</th><th>Em trânsito (m³)</th></tr></thead>
+      <tbody>
+      {% for m, x in por_mes %}
+      <tr {% if m == mes %}style="background:var(--primary-soft)"{% endif %}>
+        <td class="esq"><a href="?fazenda={{ fazenda_sel }}&mes={{ m }}">{{ m|slice:"5:" }}/{{ m|slice:":4" }}</a></td>
+        <td>{{ x.cargas }}</td><td>{{ x.m3|num }}</td><td>{{ x.entregue_m3|num }}</td><td>{{ x.medido_m3|num }}</td>
+        <td {% if x.transito_m3 %}style="color:var(--amber)"{% endif %}>{{ x.transito_m3|num }}</td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="grade2">
+  <div class="card rolagem">
+    <h2>Por talhão — {{ mes_rotulo }}</h2>
+    <table class="tab">
+      <thead><tr>{% if varias_fazendas %}<th class="esq">Fazenda</th>{% endif %}<th class="esq">Talhão</th><th>Cargas</th><th>m³</th><th title="Volume medido na entrega">Entregue · medido (m³)</th><th>Em trânsito (m³)</th></tr></thead>
+      <tbody>
+      {% for chave, x in por_talhao %}
+      <tr>{% if varias_fazendas %}<td class="esq">{{ chave.0 }}</td>{% endif %}<td class="esq" style="font-weight:600">{{ chave.1 }}</td>
+        <td>{{ x.cargas }}</td><td>{{ x.m3|num }}</td><td>{{ x.medido_m3|num }}</td><td>{{ x.transito_m3|num }}</td></tr>
+      {% empty %}
+      <tr><td class="esq muted" colspan="6">—</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if varias_fazendas %}
+  <div class="card rolagem">
+    <h2>Por fazenda — {{ mes_rotulo }}</h2>
+    <table class="tab">
+      <thead><tr><th class="esq">Fazenda</th><th>Cargas</th><th>m³</th><th title="Volume da nota das cargas já entregues">Entregue · nota (m³)</th><th title="Volume medido na entrega: chipmeter (ZCP015), Medição Clientes, ticket ou complementar">Entregue · medido (m³)</th><th>Em trânsito (m³)</th></tr></thead>
+      <tbody>
+      {% for nome, x in por_fazenda %}
+      <tr><td class="esq">{{ nome }}</td><td>{{ x.cargas }}</td><td>{{ x.m3|num }}</td><td>{{ x.entregue_m3|num }}</td><td>{{ x.medido_m3|num }}</td><td>{{ x.transito_m3|num }}</td></tr>
+      {% empty %}
+      <tr><td class="esq muted" colspan="6">—</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+</div>
+
+{% if dia_sel %}
+<div class="card rolagem" id="notas">
+  <div class="cabecalho">
+    <h2 style="margin:0">Notas carregadas em {{ dia_sel|slice:"8:10" }}/{{ dia_sel|slice:"5:7" }}/{{ dia_sel|slice:":4" }}
+      <a class="pequeno" style="font-weight:400" href="?fazenda={{ fazenda_sel }}&mes={{ mes }}">fechar</a></h2>
+    {% if notas_do_dia %}<button type="button" class="btn btn-whatsapp" data-compartilhar="texto-dia"
+            title="Compartilhar as notas deste dia no WhatsApp (texto)">📤 WhatsApp</button>{% endif %}
+  </div>
+  <textarea id="texto-dia" hidden readonly>{{ texto_dia }}</textarea>
+  <table class="tab tab-cartoes">
+    <thead><tr><th class="esq">NF</th><th class="esq">Hora</th>{% if varias_fazendas %}<th class="esq">Fazenda</th>{% endif %}
+      <th class="esq">Talhão</th><th class="esq">Placa</th><th class="esq">Destino</th><th>m³</th><th title="Volume medido na entrega: chipmeter (ZCP015), Medição Clientes, ticket ou complementar">Entregue (m³)</th><th class="esq">Status da NF</th>
+      <th class="esq">Apontamento</th><th class="esq">Operador</th></tr></thead>
+    <tbody>
+    {% for l in notas_do_dia %}
+    <tr>
+      <td class="esq titulo-cartao" data-label="NF">NF {{ l.nf }}</td>
+      <td class="esq" data-label="Hora">{{ l.quando|date:"H:i" }}</td>
+      {% if varias_fazendas %}<td class="esq" data-label="Fazenda">{{ l.fazenda.nome }}</td>{% endif %}
+      <td class="esq" data-label="Talhão">{{ l.talhao }}</td>
+      <td class="esq" data-label="Placa">{{ l.placa|default:"—" }}{% if l.placa_fora_logbio %} <span class="selo selo-amber" title="Programado no LogBio: {{ l.placa_logbio }}">≠ LogBio {{ l.placa_logbio }}</span>{% endif %}{% if l.foto %} · <a href="{% url 'apontamento:ver_foto' l.foto.pk %}" target="_blank" rel="noopener">foto</a>{% endif %}</td>
+      <td class="esq" data-label="Destino">{{ l.cliente|default:"—" }}</td>
+      <td data-label="m³">{{ l.m3|num }}</td>
+      <td data-label="Entregue (m³)">{% if l.vol_entregue_m3 is not None %}{{ l.vol_entregue_m3|num }}{% else %}<span class="muted">—</span>{% endif %}</td>
+      <td class="esq" data-label="Status da NF">{% if l.entregue %}<span class="selo selo-green">Entregue</span>{% else %}<span class="selo selo-amber">Em trânsito</span>{% endif %}</td>
+      <td class="esq" data-label="Apontamento">{{ l.situacao }}</td>
+      <td class="esq" data-label="Operador">{{ l.operador }}</td>
+    </tr>
+    {% empty %}
+    <tr><td class="esq muted" colspan="11">Nenhuma carga neste dia.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+<script src="{% estatico 'compartilhar.js' %}"></script>
+{% endblock %}

@@ -1,0 +1,10 @@
+Certificados das AC Raiz da ICP-Brasil (.crt / .cer / .pem) usados para
+conferir a cadeia do certificado de quem assina o PDF.
+
+Baixe no repositório oficial do ITI (gov.br/iti > Repositório > AC-Raiz) as
+raízes em vigor (v5, v10, v11, v12...) e coloque os arquivos nesta pasta antes
+de rodar deploy/empacotar.py. Eles são públicos, mas não vão para o git
+(.gitignore) para ninguém achar que a pasta está atualizada sem conferir.
+
+Sem nenhuma raiz aqui, o portal continua funcionando: toda assinatura cai em
+"Em análise" para a equipe conferir — nunca é aceita sem a cadeia confirmada.

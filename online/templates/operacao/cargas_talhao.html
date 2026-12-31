@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% load formato %}
+{% block titulo %}Talhão {{ talhao }}{% endblock %}
+{% block conteudo %}
+{% comment %}Abertura do talhão (12/12/2026): o clique no talhão do Dashboard, como a
+   Colheita do desktop. Cargas do SGF do talhão + as que um apontamento
+   aprovado trouxe de outro talhão (operacao/views.py::cargas_do_talhao).{% endcomment %}
+<div class="cabecalho" style="align-items:baseline;justify-content:flex-start;column-gap:12px;flex-wrap:wrap">
+  <h1 style="margin:0">Talhão {{ talhao }}</h1>
+  <span class="muted pequeno">{{ fazenda.nome }} ({{ fazenda.numero_jur }}){% if fazenda.projeto_sgf %} · SGF {{ fazenda.projeto_sgf }}{% endif %}</span>
+  <a class="pequeno" href="{% url 'operacao:dashboard' %}?fazenda={{ fazenda.jur_id }}{% if destino_sel %}&destino={{ destino_sel }}{% endif %}">voltar ao dashboard</a>
+</div>
+
+<form class="filtros" method="get">
+  <select name="destino" onchange="this.form.submit()" aria-label="Destino das notas">
+    <option value="">Destino: todos</option>
+    {% for k, r in destino_opcoes %}<option value="{{ k }}" {% if destino_sel == k %}selected{% endif %}>Destino: {{ r }}</option>{% endfor %}
+  </select>
+  {% if nf_sel %}<input type="hidden" name="nf" value="{{ nf_sel }}">{% endif %}
+  <noscript><button class="btn" type="submit">Filtrar</button></noscript>
+  {% if linhas %}<a class="btn" style="margin-left:auto" title="Excel com as cargas listadas (respeita os filtros)"
+     href="?destino={{ destino_sel }}&nf={{ nf_sel }}&formato=xlsx">↓ Exportar Excel</a>{% endif %}
+</form>
+
+{% if todas %}
+<div class="filtros" role="group" aria-label="Situação da nota">
+  <a class="btn btn-mini{% if not nf_sel %} btn-primario{% endif %}" href="?destino={{ destino_sel }}">Todas ({{ todas }})</a>
+  {% for k, r, n in situacoes %}
+  <a class="btn btn-mini{% if nf_sel == k %} btn-primario{% endif %}" href="?destino={{ destino_sel }}&nf={{ k }}">{{ r }} ({{ n }})</a>
+  {% endfor %}
+</div>
+{% endif %}
+
+<div class="metricas">
+  <div class="metrica"><div class="rot">Cargas</div><div class="val">{{ total.cargas }}</div></div>
+  <div class="metrica"><div class="rot">Volume das notas</div><div class="val">{{ total.m3|num }}</div><div class="sub">m³</div></div>
+  <div class="metrica"><div class="rot">Volume entregue</div><div class="val">{{ total.entregue_m3|num }}</div><div class="sub">m³ · {{ total.entregues }} carga(s) já entregue(s)</div></div>
+  <div class="metrica"><div class="rot">Conferidas no campo</div><div class="val">{{ total.conferidas }}<span class="muted pequeno"> / {{ total.campo }}</span></div></div>
+</div>
+
+<div class="card rolagem">
+  <table class="tab tab-cartoes">
+    <thead><tr><th class="esq">NF</th><th class="esq">Carregamento</th><th class="esq">Romaneio</th><th class="esq">Destino</th>
+      <th>Volume NF (m³)</th><th title="Volume medido na entrega: chipmeter (ZCP015), Medição Clientes, ticket ou complementar">Entregue (m³)</th><th class="esq">Situação da NF</th><th class="esq" title="Status da viagem no sistema logístico (LogBio); passe o mouse para os horários">Logística</th>
+      <th class="esq">Entrega</th><th class="esq">Apontamento</th></tr></thead>
+    <tbody>
+    {% for l in linhas %}{% with c=l.carga a=l.apontamento %}
+    <tr>
+      <td class="esq titulo-cartao" data-label="NF">NF {{ c.numeros_nf }}
+        {% if l.complemento %}<span class="selo selo-blue" title="Carimbada pelo Administrador como nota de complemento">complemento</span>{% endif %}
+        {% if c.avulsa %}<span class="selo selo-amber">fora do SGF</span>{% endif %}</td>
+      <td class="esq" data-label="Carregamento">{{ c.data_carregamento|date:"d/m/Y H:i"|default:"—" }}</td>
+      <td class="esq" data-label="Romaneio" title="SGF (CEM) · SAP (ZSD033N) · entrada na FS (ZCP015)">{{ c.romaneio_sap|default:"—" }}
+        {% if c.romaneio_sgf %}<div class="pequeno muted">SGF {{ c.romaneio_sgf }}</div>{% endif %}
+        {% if c.romaneio_zcp015 %}<div class="pequeno muted">ZCP015 {{ c.romaneio_zcp015 }}</div>{% endif %}</td>
+      <td class="esq" data-label="Destino">{% if c.notas %}<span class="selo selo-{% if l.fs %}blue{% else %}gray{% endif %}">{% if l.fs %}FS{% else %}Cliente{% endif %}</span>{% endif %}
+        {{ c.cliente|default:"—" }}</td>
+      <td data-label="Volume NF (m³)">{{ c.volume_nf_m3|num }}</td>
+      <td data-label="Entregue (m³)">{% if c.volume_entregue_m3 is not None %}{{ c.volume_entregue_m3|num }}{% else %}<span class="muted">—</span>{% endif %}</td>
+      <td class="esq" data-label="Situação da NF"><span class="selo selo-{{ l.sit.1 }}" title="{{ l.sit.2 }}">{{ l.sit.0 }}</span></td>
+      <td class="esq" data-label="Logística">{% with v=c.viagem %}{% if v %}{% include "operacao/_viagem.html" %}{% else %}<span class="muted">—</span>{% endif %}{% endwith %}</td>
+      <td class="esq" data-label="Entrega">{% if l.entrega %}{{ l.entrega|slice:"8:10" }}/{{ l.entrega|slice:"5:7" }}/{{ l.entrega|slice:":4" }}{% else %}—{% endif %}
+        {% with p=c.pesagem_fs %}{% if p %}{% if p.hora %} <span class="muted pequeno">{{ p.hora }}</span>{% endif %}
+        <div class="pequeno" title="Pesagem na FS (ZCP015)">{{ p.transportadora|default:"—" }} · {{ p.placa|default:"sem placa" }}{% if p.peso_t %} · {{ p.peso_t|num }} t{% endif %}</div>{% endif %}{% endwith %}</td>
+      <td class="esq" data-label="Apontamento">{% if a %}{% include "apontamento/_situacao.html" %}
+          {% if a.origem == "HISTORICO" %}<span class="muted pequeno">histórico</span>{% else %}<span class="muted pequeno">{{ a.operador.get_full_name|default:a.operador.username }} · {{ a.apontado_em|date:"d/m H:i" }}</span>{% endif %}
+          {% if l.veio_de %}<div class="pequeno">veio do talhão {{ l.veio_de }}</div>{% endif %}
+          {% if l.foi_para %}<div class="pequeno">foi para o talhão {{ l.foi_para }}</div>{% endif %}
+          {% if a.situacao == "PENDENTE" and a.talhao_apontado != talhao %}<div class="pequeno">apontado no talhão {{ a.talhao_apontado }}</div>{% endif %}
+        {% elif l.complemento %}<span class="muted">não se aponta</span>
+        {% else %}<span class="muted">a apontar</span>{% endif %}</td>
+    </tr>
+    {% endwith %}{% empty %}
+    <tr><td class="esq muted" colspan="10">Nenhuma carga neste talhão{% if destino_sel or nf_sel %} com esse filtro{% endif %}.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

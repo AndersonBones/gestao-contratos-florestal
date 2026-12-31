@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block titulo %}Primeiro acesso{% endblock %}
+{% block classe_pagina %}estreita{% endblock %}
+{% block conteudo %}
+<div class="card">
+  <h1>Criar acesso</h1>
+  <p class="subtitulo">{{ convite.fornecedor.nome }} — login: <b>{{ convite.email }}</b></p>
+  <form method="post">{% csrf_token %}
+    {% for campo in form %}
+      {% if campo.name == "aceite" %}
+      <div class="campo"><label class="check">{{ campo }} <span>Li e aceito os <a href="{% url 'contas:termos' %}" target="_blank" rel="noopener">termos de uso</a> do Portal do Fornecedor.</span></label>
+      {% else %}
+      <div class="campo"><label for="{{ campo.id_for_label }}">{{ campo.label }}</label>{{ campo }}
+        {% if campo.help_text %}<div class="ajuda">{{ campo.help_text }}</div>{% endif %}
+      {% endif %}
+      {% if campo.errors %}<ul class="errorlist">{% for e in campo.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+      </div>
+    {% endfor %}
+    <button class="btn btn-primario" type="submit" style="width:100%">Criar acesso</button>
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block titulo %}{% if primeiro %}Criar senha{% else %}Nova senha{% endif %}{% endblock %}
+{% block conteudo %}
+<div class="card entrar">
+  <div class="entrar-topo"><b>{% if primeiro %}Criar sua senha{% else %}Nova senha{% endif %}</b><span>Portal de Campo · FS</span></div>
+  {% if validlink %}
+  <form method="post">{% csrf_token %}
+    <p class="pequeno" style="margin-top:0">Login: <b>{{ form.user.username }}</b></p>
+    {% for e in form.non_field_errors %}<p class="msg error">{{ e }}</p>{% endfor %}
+    <div class="campo"><label for="id_new_password1">Senha</label>
+      <input type="password" name="new_password1" id="id_new_password1" autocomplete="new-password" required autofocus style="width:100%">
+      <div class="ajuda">Pelo menos 8 caracteres, não só números e nada muito comum (como 12345678 ou senha123).</div>
+      {% for e in form.new_password1.errors %}<div class="erro">{{ e }}</div>{% endfor %}</div>
+    <div class="campo"><label for="id_new_password2">Repita a senha</label>
+      <input type="password" name="new_password2" id="id_new_password2" autocomplete="new-password" required style="width:100%">
+      {% for e in form.new_password2.errors %}<div class="erro">{{ e }}</div>{% endfor %}</div>
+    <button class="btn btn-primario btn-grande" type="submit">{% if primeiro %}Criar senha e entrar{% else %}Salvar e entrar{% endif %}</button>
+  </form>
+  {% else %}
+  <div class="entrar-corpo">
+  <p class="msg error">Este link venceu ou já foi usado.</p>
+  <p class="ajuda">Peça ao administrador do Portal um link novo{% if email_ativo %} ou use
+    <a href="{% url 'senha_esqueci' %}">Esqueci minha senha</a>{% endif %}.</p>
+  <p class="pequeno"><a href="{% url 'login' %}">← Voltar para entrar</a></p>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

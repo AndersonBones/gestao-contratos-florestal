@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block titulo %}Sem acesso{% endblock %}
+{% block conteudo %}
+<div class="card entrar">
+  <h1>Sem acesso</h1>
+  <p>Seu usuário ainda não tem acesso a nenhuma aba. Peça a um administrador para liberar.</p>
+  <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="btn" type="submit">Sair</button></form>
+</div>
+{% endblock %}

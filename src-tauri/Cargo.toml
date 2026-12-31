@@ -1,0 +1,34 @@
+[package]
+name = "biomassa"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+name = "biomassa_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-single-instance = "2"
+tauri-plugin-dialog = "2"
+ureq = "2"
+url = "2"
+base64 = "0.22"
+
+# PDF vetorial do Recebimento Diário (print_pdf em src/lib.rs): a função
+# "imprimir em PDF" do próprio WebView2. Versões IGUAIS às que o Tauri/wry já
+# usam (Cargo.lock) — com outra versão os tipos COM não batem com os de
+# PlatformWebview::controller().
+[target.'cfg(windows)'.dependencies]
+webview2-com = "=0.38.2"
+windows = { version = "0.61", features = ["Win32_Foundation"] }
+
+[profile.release]
+panic = "abort"
+codegen-units = 1
+lto = true
+opt-level = "s"
+strip = true

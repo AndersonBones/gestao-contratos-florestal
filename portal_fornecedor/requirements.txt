@@ -1,0 +1,11 @@
+# Portal do Fornecedor (servidor). Em desenvolvimento basta o Django.
+Django==5.1.4
+gunicorn==23.0.0
+whitenoise==6.8.2
+psycopg[binary]==3.2.3
+# Conferência do PDF assinado com certificado ICP-Brasil (PAdES): integridade,
+# cadeia até a AC Raiz e CPF/CNPJ do titular. Obrigatória no servidor.
+pyhanko==0.38.2
+# Página de assinatura acrescentada pelo "Assinar aqui" (relatorios/assinatura_web.py).
+# A mesma versão do app desktop.
+reportlab==5.0.1

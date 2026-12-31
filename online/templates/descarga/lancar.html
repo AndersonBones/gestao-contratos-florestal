@@ -1,0 +1,431 @@
+{% extends "base.html" %}
+{% load formato %}
+{% block titulo %}Ticket da NF {{ nota.nota }}{% endblock %}
+{% block conteudo %}
+<a href="{% url 'descarga:lista' %}{% if ticket %}?aba=lancados{% endif %}" class="voltar">{% icone "voltar" 20 %} Tickets de descarga</a>
+
+<div class="resumo">
+  {# Placa real (lida na foto do apontamento); a do SGF é fictícia. #}
+  {% if carga.apontamento.placa %}<span class="placa"><span>{{ carga.apontamento.placa }}</span></span>{% else %}<span class="carga-icone" aria-hidden="true">{% icone "caminhao" 28 %}</span>{% endif %}
+  <span class="info">
+    <span class="nf">NF {{ nota.nota }} {% if ticket %}<span class="selo selo-blue">ticket lançado</span>{% endif %}</span>
+    <span class="destino">{{ nota.cliente|default:"—" }}</span>
+    <span class="det"><b>{{ nota.volume_m3|num }} m³</b> · emitida {{ nota.data_nf|data_iso }}{% if unidade == "TO" %} · vendida em t{% endif %}</span>
+  </span>
+</div>
+<details class="resumo-mais">
+  <summary>Mais detalhes da carga</summary>
+  <dl>
+    <dt>Carregamento</dt><dd>{{ carga.data_carregamento|date:"d/m/Y H:i" }}</dd>
+    <dt>Transportadora</dt><dd>{{ carga.transportadora|default:"—" }}</dd>
+    <dt>Fazenda</dt><dd>{{ carga.fazenda.nome }}</dd>
+  </dl>
+</details>
+
+{% if not aceita %}
+<p class="msg info">Esta nota já foi medida pelo cliente (planilha Medição Clientes): o ticket não é mais necessário{% if ticket %} e não pode ser corrigido{% endif %}.</p>
+{% endif %}
+
+<form method="post" enctype="multipart/form-data" id="form-ticket"
+      data-ler="{% url 'descarga:ler_ticket' carga.id_sgf nota.nota %}" data-nota="{{ nota.nota }}" data-unidade="{{ unidade }}"
+      data-volume="{{ nota.volume_m3|default_if_none:""|stringformat:"s" }}"
+      data-peso="{{ nota.peso_nf_t|default_if_none:""|stringformat:"s" }}">{% csrf_token %}
+  {% if not pode_escrever %}<p class="msg info">Seu acesso aos tickets é só de leitura.</p>{% endif %}
+  <fieldset {% if not pode_escrever or not aceita %}disabled{% endif %} style="border:0;padding:0;margin:0;min-width:0">
+
+  <section class="passo" id="bloco-foto-ticket" data-tem-comprovante="{% if ticket.foto %}1{% endif %}">
+    <h2>1. Comprovante do ticket</h2>
+    <p class="ajuda-passo">Fotografe o ticket ou anexe o arquivo que você já tem: foto da galeria, JPG, PNG ou PDF.</p>
+    {% if ticket.foto %}<p class="ajuda-passo">Já tem comprovante: <a href="{% url 'descarga:ver_foto' ticket.pk %}" target="_blank" rel="noopener">ver o atual</a>{% if ticket.tem_localizacao %}
+      · <a href="{{ ticket.link_mapa }}" target="_blank" rel="noopener">mapa</a>{% endif %}. Envie outro só para trocar.</p>{% endif %}
+    <label class="foto-alvo" for="foto">
+      {% icone "camera" 56 %}<b class="rot">{% if ticket %}Trocar a foto{% else %}Tocar para fotografar{% endif %}</b>
+      <span>O ticket inteiro na foto, de perto e sem reflexo.</span>
+    </label>
+    <p id="link-camera-celular" style="text-align:center;margin:4px 0 0">
+      <label class="btn btn-link" for="foto">Anexar arquivo (foto da galeria ou PDF)</label></p>
+    <input type="file" name="foto" id="foto" accept="image/*,application/pdf,.pdf" hidden>
+    <div class="status-foto" id="arquivo-anexado" hidden></div>
+    <p class="msg error" id="falta-comprovante" hidden>Envie o comprovante do ticket: tire a foto ou anexe a foto/PDF.</p>
+    <img id="foto-previa" alt="Foto do ticket" hidden>
+    <div class="aviso-foto" id="aviso-foto" role="alert" hidden>
+      <span id="aviso-foto-txt"></span>
+      <div class="acoes"><label class="btn btn-amarelo" for="foto">Tirar outra</label>
+        <button type="button" class="btn" id="usar-assim">Usar assim mesmo</button></div>
+    </div>
+    <div class="leitura-ticket" id="leitura-ticket" role="status" aria-live="polite" hidden></div>
+    <div class="linha-gps" id="linha-gps">{% icone "local" 20 %}<span id="gps-status" role="status">Obtendo a localização…</span></div>
+    <input type="hidden" name="latitude" id="latitude">
+    <input type="hidden" name="longitude" id="longitude">
+    <input type="hidden" name="precisao" id="precisao">
+  </section>
+
+  <section class="passo">
+    <h2>2. Dados do ticket</h2>
+    <p class="ajuda-passo">Os campos lidos da foto chegam preenchidos: confira com o ticket. O que faltar, digite.</p>
+    <div class="grade2">
+      <div class="campo"><label for="descarregado_data">Data e hora da descarga</label>
+        <div class="data-hora">
+          <input type="date" name="descarregado_data" id="descarregado_data" value="{{ dados.descarregado_data }}"
+                 max="{{ hoje }}" required aria-label="Data da descarga">
+          <input type="time" name="descarregado_hora" id="descarregado_hora" value="{{ dados.descarregado_hora }}"
+                 required aria-label="Hora da descarga">
+        </div></div>
+      {% if unidade != "M3" %}
+      <div class="campo"><label for="peso_liquido_t">Peso líquido (t)</label>
+        <input type="text" name="peso_liquido_t" id="peso_liquido_t" value="{{ dados.peso_liquido_t }}" inputmode="decimal"
+               placeholder="ex.: 38,52" autocomplete="off" {% if unidade == "TO" %}required{% endif %}>
+        <div class="ajuda">Em toneladas (38.520 kg = 38,52 t).</div></div>
+      {% endif %}
+      {% if unidade != "TO" %}
+      <div class="campo"><label for="volume_m3">Medição (m³)</label>
+        <input type="text" name="volume_m3" id="volume_m3" value="{{ dados.volume_m3 }}" inputmode="decimal"
+               placeholder="ex.: 117,18" autocomplete="off" {% if unidade == "M3" %}required{% endif %}>
+        {% if not unidade %}<div class="ajuda">Preencha o peso, a medição ou os dois: o que o ticket trouxer.</div>{% endif %}</div>
+      {% endif %}
+    </div>
+    <div class="campo"><label for="observacao">Observação (opcional)</label>
+      <textarea name="observacao" id="observacao" maxlength="500">{{ dados.observacao }}</textarea></div>
+  </section>
+
+  <div class="conferencia" id="conferencia" role="alert" hidden>
+    <b>Confira antes de lançar</b>
+    <ul id="conferencia-lista"></ul>
+    <label class="conferencia-ok"><input type="checkbox" id="conferi"> Conferi: é o ticket desta nota e os valores estão certos.</label>
+  </div>
+  <input type="hidden" name="alerta_leitura" id="alerta_leitura" value="">
+
+  <div class="rodape-fixo"><button class="btn btn-primario btn-grande" type="submit">{% if ticket %}Salvar correção{% else %}Lançar ticket{% endif %}</button></div>
+  </fieldset>
+</form>
+
+<script src="{% estatico 'progresso_envio.js' %}"></script>
+<script src="{% estatico 'qualidade_foto.js' %}"></script>
+<script src="{% estatico 'camera_guiada.js' %}"></script>
+<script>
+  // GPS do aparelho (vai junto com a foto) e prévia da foto escolhida.
+  (function () {
+    const info = document.getElementById('gps-status');
+    const linha = document.getElementById('linha-gps');
+    const campos = ['latitude', 'longitude', 'precisao'].map(id => document.getElementById(id));
+    if ('geolocation' in navigator && window.isSecureContext) {
+      // Duas leituras juntas (como na foto da placa): a rápida, pela rede do
+      // aparelho (responde em segundos dentro de prédio), e a de GPS, mais
+      // precisa, que substitui a outra quando chega.
+      let melhor = null;
+      const aceitar = p => {
+        if (melhor && p.coords.accuracy >= melhor.coords.accuracy) return;
+        melhor = p;
+        campos[0].value = p.coords.latitude; campos[1].value = p.coords.longitude;
+        campos[2].value = p.coords.accuracy;
+        info.textContent = `Localização pronta (± ${Math.round(p.coords.accuracy)} m)`;
+        linha.classList.add('gps-ok');
+      };
+      const falhou = e => {
+        if (melhor) return;
+        info.textContent = e.code === 1
+          ? 'Sem localização (bloqueada): o ticket vale assim mesmo.'
+          : e.code === 2 ? 'Sem localização (GPS desligado): o ticket vale assim mesmo.'
+          : 'Procurando a localização…';
+      };
+      navigator.geolocation.getCurrentPosition(aceitar, falhou, { enableHighAccuracy: false, maximumAge: 120000, timeout: 10000 });
+      navigator.geolocation.watchPosition(aceitar, falhou, { enableHighAccuracy: true, maximumAge: 30000, timeout: 30000 });
+    } else {
+      info.textContent = 'Sem localização neste navegador: o ticket vale assim mesmo.';
+    }
+    const foto = document.getElementById('foto');
+    const previa = document.getElementById('foto-previa');
+    const bloco = document.getElementById('bloco-foto-ticket');
+    const nomeArquivo = document.getElementById('arquivo-anexado');
+    foto.addEventListener('change', () => {
+      const f = foto.files && foto.files[0];
+      if (!f) { previa.hidden = true; nomeArquivo.hidden = true; return; }
+      const pdf = f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
+      // PDF: sem pré-visualização nem medida de foto ruim; a leitura lê a 1ª página.
+      previa.hidden = pdf;
+      if (!pdf) previa.src = URL.createObjectURL(f);
+      nomeArquivo.hidden = !pdf;
+      nomeArquivo.textContent = pdf ? `PDF anexado: ${f.name}` : '';
+      bloco.classList.add('tem-foto');
+      bloco.querySelector('.foto-alvo .rot').textContent = 'Trocar o comprovante';
+      if (pdf) { alertasFoto = []; avisoFoto.hidden = true; } else conferirQualidade(f);
+      lerTicket(f);
+    });
+
+    // ── Câmera guiada (static/camera_guiada.js) ──────────────────────────────
+    // O alvo grande abre a câmera com o retângulo e a orientação ao vivo; a
+    // foto capturada entra no mesmo campo do formulário (como se tivesse vindo
+    // da câmera do celular). Sem suporte (sem HTTPS, navegador antigo), o alvo
+    // continua abrindo a câmera do celular.
+    function usarFoto(blob) {
+      try {
+        const dt = new DataTransfer();
+        dt.items.add(new File([blob], 'ticket.jpg', { type: blob.type || 'image/jpeg' }));
+        foto.files = dt.files;
+        foto.dispatchEvent(new Event('change'));
+      } catch (e) {
+        alert('Este navegador não aceitou a foto da câmera guiada: use "Anexar arquivo".');
+      }
+    }
+    if (window.cameraGuiada && cameraGuiada.suportada()
+        && !document.getElementById('form-ticket').querySelector('fieldset').disabled) {
+      bloco.querySelector('.foto-alvo').addEventListener('click', e => {
+        e.preventDefault();
+        cameraGuiada.abrir({ modo: 'documento', dica: 'Encaixe o ticket inteiro no retângulo', aoCapturar: usarFoto });
+      });
+    }
+
+    // Segunda foto, DE PERTO, do campo que a foto inteira não deu (medição ou
+    // peso): o número ocupa a tela inteira — o melhor caso para o manuscrito.
+    const CAMPOS_DE_PERTO = {
+      volume: { input: 'volume_m3', nome: 'a Metragem Total (m³)', chave: 'volume_m3' },
+      peso: { input: 'peso_liquido_t', nome: 'o Peso líquido', chave: 'peso_liquido_t' },
+    };
+    function botoesDePerto(lista) {
+      if (!(window.cameraGuiada && cameraGuiada.suportada())) return;
+      for (const [campo, c] of Object.entries(CAMPOS_DE_PERTO)) {
+        const el = document.getElementById(c.input);
+        if (!el || el.value) continue;
+        const li = document.createElement('li');
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'btn btn-amarelo campo-de-perto';
+        b.textContent = `Fotografar de perto ${c.nome}`;
+        b.addEventListener('click', () => cameraGuiada.abrir({
+          modo: 'campo', dica: `Encaixe só o número d${c.nome}`,
+          aoCapturar: blob => lerDePerto(campo, blob, b),
+        }));
+        li.append(b);
+        lista.append(li);
+      }
+    }
+    async function lerDePerto(campo, blob, botao) {
+      const c = CAMPOS_DE_PERTO[campo];
+      botao.disabled = true;
+      botao.textContent = 'Lendo…';
+      const dados = new FormData();
+      dados.append('foto', blob, 'campo.jpg');
+      dados.append('campo', campo);
+      const barra = progressoEnvio.criar(botao);
+      try {
+        const r = await progressoEnvio.enviar(form.dataset.ler, dados,
+          form.querySelector('[name=csrfmiddlewaretoken]').value, barra, { segundos: 6, lendo: 'Lendo de perto' });
+        const d = r.dados;
+        if (!r.ok) throw new Error(d.detail || `erro ${r.status}`);
+        const v = d[c.chave];
+        if (v) {
+          marcar(c.input, campo === 'peso' ? br(v, 3).replace(/,?0+$/, '') : br(v, 3).replace(/0$/, ''), true);
+          botao.textContent = `Lido de perto: ${br(v, campo === 'peso' ? 2 : 2)} — confira`;
+          if (window._mostrarConferencia) window._mostrarConferencia();
+        } else {
+          botao.disabled = false;
+          botao.textContent = `Não deu para ler. Tentar de novo ${c.nome}`;
+        }
+      } catch (e) {
+        botao.disabled = false;
+        botao.textContent = `Falhou (${e.message}). Tentar de novo`;
+      } finally {
+        barra.remover();
+      }
+    }
+
+    // ── Foto ruim (tremida/escura), medida no celular — static/qualidade_foto.js
+    const avisoFoto = document.getElementById('aviso-foto');
+    document.getElementById('usar-assim').addEventListener('click', () => { avisoFoto.hidden = true; });
+    async function conferirQualidade(f) {
+      alertasFoto = [];
+      avisoFoto.hidden = true;
+      if (!window.qualidadeFoto) return;
+      try {
+        const q = await qualidadeFoto.medir(f);
+        if (q.problema) {
+          document.getElementById('aviso-foto-txt').textContent = qualidadeFoto.mensagem(q.problema);
+          avisoFoto.hidden = false;
+          alertasFoto = [`A foto do ticket parece ${q.problema}.`];
+        }
+      } catch (e) { /* navegador sem suporte: segue sem a conferência */ }
+      if (window._mostrarConferencia) window._mostrarConferencia();
+    }
+
+    // ── Leitura do ticket no servidor: pré-preenche o que conseguir ler ──────
+    const form = document.getElementById('form-ticket');
+    const caixa = document.getElementById('leitura-ticket');
+    const nota = form.dataset.nota;
+    let pedido = 0;
+    let alertasLeitura = [];          // da última leitura da foto
+    let alertasFoto = [];             // foto tremida/escura que a pessoa decidiu usar
+    function br(v, casas) { return v.toFixed(casas).replace('.', ','); }
+    // incerto: leitura não confirmada (ex.: medição sem a fórmula para
+    // conferir) — selo amarelo "confira", em vez do verde.
+    function marcar(id, valor, incerto) {
+      const el = document.getElementById(id);
+      if (!el || el.value) return false;           // não passa por cima do que já foi digitado
+      el.value = valor;
+      el.classList.add(incerto ? 'lido-incerto' : 'lido');
+      const campo = el.closest('.campo');
+      if (campo && !campo.querySelector('.selo-lido')) {
+        campo.querySelector('label').insertAdjacentHTML('beforeend', incerto
+          ? ' <span class="selo selo-amber selo-lido">lido do ticket — confira</span>'
+          : ' <span class="selo selo-green selo-lido">lido do ticket</span>');
+      }
+      el.addEventListener('input', () => el.classList.remove('lido', 'lido-incerto'), { once: true });
+      return true;
+    }
+    function itemLeitura(ok, texto) {
+      const li = document.createElement('li');
+      li.className = ok === true ? 'ok' : (ok === false ? 'atencao' : '');
+      li.textContent = texto;
+      return li;
+    }
+    async function reduzir(f) {
+      try {
+        const bmp = await createImageBitmap(f);
+        const esc = Math.min(1, 2400 / Math.max(bmp.width, bmp.height));
+        const c = document.createElement('canvas');
+        c.width = Math.round(bmp.width * esc); c.height = Math.round(bmp.height * esc);
+        c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+        return await new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.9));
+      } catch (e) { return f; }                    // navegador antigo: manda a original
+    }
+    async function lerTicket(f) {
+      if (form.querySelector('fieldset').disabled) return;
+      const meu = ++pedido;
+      caixa.hidden = false;
+      caixa.className = 'leitura-ticket lendo';
+      caixa.textContent = 'Reconhecendo o ticket — pode ir conferindo enquanto isso.';
+      const barra = progressoEnvio.criar(null);
+      caixa.append(barra.el);
+      // A prévia da foto empurra a caixa para baixo: traz a barra para a vista.
+      caixa.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      const dados = new FormData();
+      dados.append('foto', await reduzir(f), 'ticket.jpg');
+      try {
+        const r = await progressoEnvio.enviar(form.dataset.ler, dados,
+          form.querySelector('[name=csrfmiddlewaretoken]').value, barra, { segundos: 12, lendo: 'Lendo o ticket' });
+        const d = r.dados;
+        if (meu !== pedido) return;                // trocou a foto no meio: vale a leitura nova
+        if (!r.ok) throw new Error(d.detail || `erro ${r.status}`);
+        const lista = document.createElement('ul');
+        alertasLeitura = [];
+        if (!d.nota_confere) alertasLeitura.push(`A NF ${nota} não aparece no ticket.`);
+        if (d.cliente_diverge) alertasLeitura.push(`O ticket parece ser da ${d.cliente_detectado}, mas a nota é da ${d.cliente_nota}.`);
+        lista.append(d.nota_confere ? itemLeitura(true, `NF ${nota} encontrada no ticket.`)
+                                    : itemLeitura(false, `Não achei a NF ${nota} no ticket: confira se é o ticket desta nota.`));
+        if (d.cliente_diverge) {
+          lista.append(itemLeitura(false, `Ticket de outro cliente? Parece da ${d.cliente_detectado}, e a nota é da ${d.cliente_nota}.`));
+        } else if (d.cliente_detectado && d.cliente_nota) {
+          lista.append(itemLeitura(true, `Ticket da ${d.cliente_detectado}, como a nota.`));
+        }
+        let lidos = 0;
+        const dataBr = iso => iso.split('-').reverse().join('/');
+        if (d.data) {
+          if (marcar('descarregado_data', d.data)) lidos++;
+          if (d.hora) marcar('descarregado_hora', d.hora);
+          else lista.append(itemLeitura(null, `Data no ticket: ${dataBr(d.data)}. A hora não saiu na foto: complete.`));
+        } else if (d.data_fora_nf) {
+          const emitida = d.emissao_nf ? ` (emitida em ${dataBr(d.emissao_nf)})` : '';
+          alertasLeitura.push(`A data do ticket (${dataBr(d.data_fora_nf)}) não bate com a NF ${nota}${emitida}.`);
+          lista.append(itemLeitura(false, `Data no ticket: ${dataBr(d.data_fora_nf)}, fora do período da NF${emitida}. Confira se é o ticket desta nota; a data não foi preenchida.`));
+        } else {
+          lista.append(itemLeitura(false, 'Não achei a data da pesagem no ticket: digite.'));
+        }
+        if (d.peso_liquido_t && marcar('peso_liquido_t', br(d.peso_liquido_t, 3).replace(/,?0+$/, ''))) lidos++;
+        if (d.volume_m3 && marcar('volume_m3', br(d.volume_m3, 3).replace(/0$/, ''), d.confianca_volume === 'media')) lidos++;
+        if (d.placa_apontada) {
+          lista.append(d.placa_confere ? itemLeitura(true, `Placa ${d.placa_apontada} confere com a foto do carregamento.`)
+            : itemLeitura(false, d.placas.length ? `Placa no ticket: ${d.placas[0]} — no carregamento foi ${d.placa_apontada}.`
+                                           : `Não achei a placa ${d.placa_apontada} no ticket.`));
+        } else if (d.placas.length) {
+          lista.append(itemLeitura(null, `Placa no ticket: ${d.placas[0]}.`));
+        }
+        if (!d.peso_liquido_t && !d.volume_m3) {
+          const oque = { M3: 'a medição', TO: 'o peso líquido' }[form.dataset.unidade] || 'o peso nem a medição';
+          lista.append(itemLeitura(false, `Não consegui ler ${oque} com segurança: digite do ticket.`));
+        }
+        botoesDePerto(lista);
+        caixa.className = 'leitura-ticket';
+        caixa.textContent = lidos ? `${lidos} campo(s) preenchido(s) pela foto — confira com o ticket:` : 'Leitura da foto:';
+        caixa.append(lista);
+      } catch (e) {
+        if (meu !== pedido) return;
+        alertasLeitura = [];
+        caixa.className = 'leitura-ticket';
+        caixa.textContent = `Não deu para ler a foto (${e.message}). Preencha à mão.`;
+      }
+      if (window._mostrarConferencia) window._mostrarConferencia();
+    }
+
+    // ── Conferência antes de lançar ────────────────────────────────────────
+    // Os avisos da leitura e a medição longe do volume da nota (> 20%) pedem
+    // o "Conferi"; o que foi confirmado vai junto (alerta_leitura) e o
+    // administrador vê na lista de lançados. O peso também, contra o peso da
+    // nota vendida em tonelada (03/12/2026: um peso lido 5,02 t no lugar de
+    // 40 t entrava sem aviso). Retrato antigo, sem o peso da nota: não compara.
+    function numeroBr(txt) {
+      const s = (txt || '').trim();
+      return parseFloat(s.includes(',') ? s.replace(/\./g, '').replace(',', '.') : s);
+    }
+    function alertasDoFormulario() {
+      const alertas = [...alertasFoto, ...alertasLeitura];
+      const vol = document.getElementById('volume_m3');
+      const ref = parseFloat(form.dataset.volume);
+      if (vol && vol.value && ref > 0) {
+        const v = numeroBr(vol.value);
+        if (v > 0 && Math.abs(v - ref) / ref > 0.2) {
+          const pct = Math.round(Math.abs(v - ref) / ref * 100);
+          alertas.push(`A medição (${vol.value} m³) está ${pct}% ${v > ref ? 'acima' : 'abaixo'} do volume da nota (${br(ref, 2)} m³).`);
+        }
+      }
+      const peso = document.getElementById('peso_liquido_t');
+      const refPeso = parseFloat(form.dataset.peso);
+      if (peso && peso.value && refPeso > 0) {
+        const p = numeroBr(peso.value);
+        if (p > 0 && Math.abs(p - refPeso) / refPeso > 0.2) {
+          const pct = Math.round(Math.abs(p - refPeso) / refPeso * 100);
+          alertas.push(`O peso (${peso.value} t) está ${pct}% ${p > refPeso ? 'acima' : 'abaixo'} do peso da nota (${br(refPeso, 2)} t).`);
+        }
+      }
+      return alertas;
+    }
+    const conferencia = document.getElementById('conferencia');
+    const conferi = document.getElementById('conferi');
+    // Mostra o bloco assim que houver o que conferir (depois da leitura, ao
+    // digitar a medição) — não só no clique: com campo obrigatório vazio o
+    // navegador nem chega a disparar o envio.
+    function mostrarConferencia() {
+      const alertas = alertasDoFormulario();
+      document.getElementById('alerta_leitura').value = alertas.join(' | ');
+      const ul = document.getElementById('conferencia-lista');
+      const novo = alertas.join('|');
+      if (ul.dataset.alertas !== novo) {          // mudou o que conferir: confirma de novo
+        ul.dataset.alertas = novo;
+        conferi.checked = false;
+        ul.replaceChildren(...alertas.map(a => { const li = document.createElement('li'); li.textContent = a; return li; }));
+      }
+      conferencia.hidden = !alertas.length;
+      return alertas;
+    }
+    window._mostrarConferencia = mostrarConferencia;
+    const campoVolume = document.getElementById('volume_m3');
+    if (campoVolume) campoVolume.addEventListener('change', mostrarConferencia);
+    const campoPeso = document.getElementById('peso_liquido_t');
+    if (campoPeso) campoPeso.addEventListener('change', mostrarConferencia);
+    form.addEventListener('submit', e => {
+      // Ticket novo exige o comprovante (foto ou PDF); na correção, fica o anterior.
+      const faltaComprovante = !document.getElementById('bloco-foto-ticket').dataset.temComprovante
+        && !(foto.files && foto.files[0]);
+      document.getElementById('falta-comprovante').hidden = !faltaComprovante;
+      if (faltaComprovante) {
+        e.preventDefault();
+        document.getElementById('bloco-foto-ticket').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        return;
+      }
+      const alertas = mostrarConferencia();
+      if (alertas.length && !conferi.checked) {
+        e.preventDefault();
+        conferencia.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    });
+  })();
+</script>
+{% endblock %}

@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block titulo %}Convidar{% endblock %}
+{% block classe_pagina %}estreita{% endblock %}
+{% block conteudo %}
+<a class="voltar" href="{% url 'relatorios:fornecedores' %}">← Fornecedores</a>
+<div class="card">
+  <h1>Convidar — {{ f.nome }}</h1>
+  {% if link %}
+  {# Só chega aqui quando o e-mail NÃO saiu: o link aparece esta vez, para não perder o convite. #}
+  <div class="msg error">
+    {% if envio_ligado %}Não consegui enviar o e-mail para {{ convite.email }}{% if convite.erro_envio %} ({{ convite.erro_envio }}){% endif %}.
+    {% else %}O envio de e-mail ainda não está configurado no servidor do portal.{% endif %}
+    Copie o link e mande por outro meio — ele aparece só agora.</div>
+  <div class="link-convite" id="link">{{ link }}</div>
+  <div class="acoes" style="margin-top:10px">
+    <button class="btn btn-primario" type="button" onclick="navigator.clipboard.writeText(document.getElementById('link').textContent).then(()=>this.textContent='Copiado')">Copiar link</button>
+    <a class="btn" href="{% url 'relatorios:convidar' f.pk %}">Tentar enviar de novo</a>
+  </div>
+  <p class="pequeno muted">Vale {{ dias }} dias e uma vez só. Tentar de novo gera outro link; o anterior continua valendo até vencer.</p>
+  {% else %}
+  <p class="subtitulo">O portal manda um e-mail com o link para a pessoa criar a própria senha. A FS nunca escolhe nem vê a senha.</p>
+  {% if not envio_ligado %}<div class="msg warning">O envio de e-mail não está configurado no servidor: o link vai aparecer na tela para você copiar.</div>{% endif %}
+  <form method="post">{% csrf_token %}
+    <div class="campo"><label for="{{ form.nome.id_for_label }}">{{ form.nome.label }}</label>{{ form.nome }}
+      {% if form.nome.errors %}<ul class="errorlist">{% for e in form.nome.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}</div>
+    <div class="campo"><label for="{{ form.email.id_for_label }}">{{ form.email.label }}</label>
+      <input type="email" name="email" id="{{ form.email.id_for_label }}" required maxlength="320" list="emails-cadastro"
+             value="{{ form.email.value|default:'' }}" autocomplete="off">
+      <datalist id="emails-cadastro">{% for e in emails %}<option value="{{ e }}">{% endfor %}</datalist>
+      {% if form.email.errors %}<ul class="errorlist">{% for e in form.email.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}</div>
+    <button class="btn btn-primario" type="submit">{% if envio_ligado %}Enviar convite por e-mail{% else %}Gerar link{% endif %}</button>
+  </form>
+  <p class="pequeno muted">O link vale {{ dias }} dias e uma vez só. Serve também para quem esqueceu a senha (o mesmo e-mail cria senha nova).</p>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,18 @@
+Salve aqui o logo da FS como `logo_fs.png`.
+
+Requisitos:
+  - Versao ESCURA/COLORIDA. A versao branca some no papel do PDF.
+  - Fundo transparente (PNG com alfa) — o desenho usa mask="auto".
+  - Proporcao livre: a altura e fixada em 6 mm e a largura acompanha.
+
+Por que aqui e nao em core/static/:
+  sem STATIC_ROOT nem collectstatic, a rota /static/ so' funciona com
+  DEBUG=True. No executavel DEBUG e' False e o arquivo ficaria inacessivel.
+  A arvore frontend/ tem rota propria (core/urls_frontend.py) e ja' e'
+  empacotada inteira pelo server_entry.spec.
+
+COMMITE o arquivo: hoje nenhuma imagem esta versionada no repositorio, e um
+clone novo geraria relatorios sem marca.
+
+Enquanto o arquivo nao existir, os relatorios saem sem logo — de proposito
+(ver core/services/tema.py::caminho_logo).

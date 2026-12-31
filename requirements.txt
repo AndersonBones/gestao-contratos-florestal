@@ -1,0 +1,18 @@
+django==5.1.4
+djangorestframework==3.15.2
+django-cors-headers==4.6.0
+pandas==2.2.3
+openpyxl==3.1.5
+# Excel do Recebimento Diário com fórmulas dinâmicas (UNIQUE/FILTER/XLOOKUP):
+# o openpyxl não grava fórmula que derrama para as células de baixo
+xlsxwriter==3.3.4
+reportlab==5.0.1
+# Imagem PNG do Print do Recebimento Diário (core/services/print_imagem.py)
+pypdfium2==5.15.2
+# Ponte online: certificados do Let's Encrypt novo (o repositório do Windows recusa)
+certifi==2026.11.20
+pyinstaller==6.22.2
+# Robô do SGF (core/services/sgf_robo.py) — usa o Edge da máquina, sem baixar navegador
+playwright==1.65.3
+# Só nos testes (core/tests.py: data fixa para YTD/YTG)
+freezegun==1.5.1

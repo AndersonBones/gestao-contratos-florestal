@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% load formato %}
+{% block titulo %}Início{% endblock %}
+{% block conteudo %}
+<div class="inicio">
+  <div class="inicio-topo">
+    <div class="data">{{ dia }}</div>
+    <h1>{{ titulo_fazenda }}</h1>
+    <div class="papel">{{ perfil.get_papel_display }}{% if not pode_escrever %} · somente leitura{% endif %}</div>
+  </div>
+
+  {# Offline-first (13/12/2026): quem aponta vai para o app de campo, que funciona sem sinal. #}
+  <a class="acao-principal" href="{% if usa_campo and pode_escrever %}{% url 'campo:app' %}?ler=1#apontar{% else %}{% url 'apontamento:cargas' %}?ler=1{% endif %}">
+    <span class="icone">{% icone "codigo" 36 %}</span>
+    <span><b>Ler nota fiscal</b><span>Aponte a carga pelo código de barras do DANFE</span></span>
+  </a>
+
+  <div class="atalhos">
+    <a class="atalho" href="{% if usa_campo and pode_escrever %}{% url 'campo:app' %}#apontar{% else %}{% url 'apontamento:cargas' %}{% endif %}">
+      <span class="icone">{% icone "caminhao" %}</span>
+      <span><span class="n">{{ a_apontar }}</span><span class="rot">Cargas a apontar</span></span>
+    </a>
+    {% if tickets_a_lancar is not None %}
+    <a class="atalho" href="{% url 'descarga:lista' %}">
+      <span class="icone">{% icone "ticket" %}</span>
+      <span><span class="n">{{ tickets_a_lancar }}</span><span class="rot">Tickets a lançar</span></span>
+    </a>
+    {% elif acesso.apontamentos %}
+    <a class="atalho" href="{% url 'apontamento:equipe' %}?de={{ hoje_iso }}&ate={{ hoje_iso }}">
+      <span class="icone">{% icone "lista" %}</span>
+      <span><span class="n">{{ apontadas_hoje }}</span><span class="rot">Apontamentos hoje</span></span>
+    </a>
+    {% elif acesso.meus %}
+    <a class="atalho" href="{% url 'apontamento:meus' %}">
+      <span class="icone">{% icone "lista" %}</span>
+      <span><span class="n">{{ apontadas_hoje }}</span><span class="rot">Meus apontamentos</span></span>
+    </a>
+    {% endif %}
+  </div>
+
+  {% if aprovacoes_pendentes %}
+  <a class="linha-aviso pendente" href="{% url 'apontamento:aprovacoes' %}">
+    <span class="icone">{% icone "aprovar" %}</span>
+    <span class="txt"><b>{{ aprovacoes_pendentes }} aguardando aprovação</b><span>Cargas com talhão diferente do SGF</span></span>
+    {% icone "seta" %}
+  </a>
+  {% elif meus_pendentes and acesso.meus %}
+  <a class="linha-aviso pendente" href="{% url 'apontamento:meus' %}">
+    <span class="icone">{% icone "aprovar" %}</span>
+    <span class="txt"><b>{{ meus_pendentes }} aguardando aprovação</b><span>Seus apontamentos com talhão diferente do SGF</span></span>
+    {% icone "seta" %}
+  </a>
+  {% endif %}
+
+  {% if acesso.dashboard %}
+  <a class="linha-aviso" href="{% url 'operacao:dashboard' %}">
+    <span class="icone">{% icone "painel" %}</span>
+    <span class="txt"><b>Painel da operação</b><span>Talhões, inventário e transporte</span></span>
+    {% icone "seta" %}
+  </a>
+  {% endif %}
+
+  <section class="hoje" aria-labelledby="hoje-tit">
+    <h2 id="hoje-tit">Hoje na fazenda</h2>
+    <div class="numeros">
+      <div><span class="n ok">{{ apontadas_hoje }}</span><span class="rot">apontadas</span></div>
+      <div><span class="n">{{ a_apontar }}</span><span class="rot">a apontar</span></div>
+      <div><span class="n bloq">{{ bloqueados }}</span><span class="rot">talhões bloqueados</span></div>
+    </div>
+  </section>
+</div>
+{% endblock %}

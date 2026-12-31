@@ -1,0 +1,209 @@
+{% extends "base.html" %}
+{% load formato static %}
+{% block titulo %}Apontamento da carga{% endblock %}
+{% block conteudo %}
+<a href="{% url 'apontamento:cargas' %}" class="voltar">{% icone "voltar" 20 %} Cargas a apontar</a>
+
+<div class="resumo">
+  <span class="carga-icone" aria-hidden="true">{% icone "caminhao" 28 %}</span>
+  <span class="info">
+    <span class="nf">NF {{ carga.numeros_nf }}</span>
+    <span class="destino">{{ carga.cliente|default:"—" }}</span>
+    <span class="det">{{ carga.transportadora|default:"sem transportadora" }}</span>
+    <span class="det">{{ carga.volume_nf_m3|num }} m³ · {% if carga.avulsa %}<span class="selo selo-amber">fora do SGF</span>{% else %}talhão SGF <b>{{ carga.talhao_sgf|default:"—" }}</b>{% endif %}</span>
+  </span>
+</div>
+<details class="resumo-mais">
+  <summary>Mais detalhes da carga</summary>
+  <dl>
+    <dt>Fazenda</dt><dd>{{ carga.fazenda.nome }} ({{ carga.fazenda.numero_jur }})</dd>
+    {% if carga.avulsa %}
+    <dt>Venda fora do SGF</dt><dd>romaneio {{ carga.romaneio_sap|default:"(chega com a ZSD033N)" }}</dd>
+    {% else %}
+    <dt>Carregamento</dt><dd>{{ carga.data_carregamento|date:"d/m/Y H:i" }} · romaneio {{ carga.romaneio_sap|default:"—" }}</dd>
+    {% endif %}
+    <dt>Transportadora</dt><dd>{{ carga.transportadora|default:"—" }}</dd>
+    {% if not carga.avulsa %}<dt>Talhão no SGF</dt><dd>{{ carga.talhao_sgf|default:"—" }}</dd>{% endif %}
+  </dl>
+</details>
+
+{% if pode_complemento %}
+<form method="post" action="{% url 'apontamento:complemento' carga.id_sgf %}" class="card complemento"
+      onsubmit="return confirm('Marcar a NF {{ carga.numeros_nf }} como nota de complemento? Ela sai da lista de apontamento.')">
+  {% csrf_token %}<input type="hidden" name="acao" value="marcar">
+  {% if carga.volume_quebrado %}<p class="complemento-dica">{% icone "alerta" %} <b>Volume quebrado</b>: nota com volume fracionado quase sempre é de complemento. Confira.</p>{% endif %}
+  <div class="acoes"><button class="btn" type="submit">Marcar como nota de complemento</button></div>
+  <p class="muted pequeno" style="margin:6px 0 0">Nota de complemento não tem caminhão: sai da lista de apontamento e dos tickets.
+    No app, nota de cliente passa a contar como entregue com o próprio volume; nota FS espera a entrada na ZCP015.</p>
+</form>
+{% endif %}
+
+<form method="post" id="form-apontar">{% csrf_token %}
+  {% if not pode_escrever %}<p class="msg info">Seu acesso ao apontamento é só de leitura: dá para consultar a carga, mas não confirmar o talhão.</p>{% endif %}
+  <ol class="passos" id="passos" hidden aria-label="Passos">
+    <li data-n="1">1. Placa</li><li data-n="2">2. Talhão</li><li data-n="3">3. Pronto</li>
+  </ol>
+  <fieldset {% if not pode_escrever %}disabled{% endif %} style="border:0;padding:0;margin:0;min-width:0">
+
+  <section class="passo" id="passo-placa">
+    <div id="bloco-foto" data-url="{% url 'apontamento:foto_placa' carga.id_sgf %}" data-exige="{% if exige_foto %}1{% endif %}">
+      <h2>Foto da placa</h2>
+      <div class="logbio" id="logbio" hidden></div>
+      <button type="button" class="foto-alvo" id="btn-foto">
+        {% icone "camera" 56 %}<b class="rot">Tocar para fotografar</b>
+        <span>Pegue o caminhão inteiro, com a placa visível: ela é lida sozinha.</span>
+      </button>
+      <label class="foto-alvo" for="foto-nativa" id="alvo-nativo" hidden>
+        {% icone "camera" 56 %}<b class="rot">Tocar para fotografar</b>
+        <span>Pegue o caminhão inteiro, com a placa visível: ela é lida sozinha.</span>
+      </label>
+      <p style="text-align:center;margin:4px 0 0"><label class="btn btn-link" for="foto-nativa" id="link-nativo">Usar a câmera do celular</label></p>
+      <input type="file" id="foto-nativa" accept="image/*" capture="environment" hidden>
+      <div id="foto-status" class="status-foto" role="status"></div>
+      <img id="foto-previa" alt="Foto da placa com localização e data/hora" hidden>
+      <div class="placa-lida" id="placa-lida">
+        <div class="campo">
+          <label for="placa">Placa do caminhão</label>
+          <input type="text" name="placa" id="placa" value="{{ placa }}" maxlength="8" autocomplete="off"
+                 autocapitalize="characters" spellcheck="false" {% if exige_foto %}required{% endif %}
+                 pattern="[A-Za-z]{3}-?[0-9][A-Za-z0-9][0-9]{2}"
+                 title="Placa antiga (ABC1234) ou Mercosul (ABC1D23)" class="campo-placa">
+          <div id="placa-info" class="ajuda"></div>
+        </div>
+      </div>
+      <div class="linha-gps">{% icone "local" 20 %}<span id="gps-status" role="status">Obtendo a localização…</span>
+        <button type="button" class="btn" id="btn-gps" hidden>Ligar</button></div>
+      <input type="hidden" name="foto_id" id="foto_id" value="{{ foto_id }}">
+    </div>
+  </section>
+
+  <section class="passo" id="passo-talhao">
+    <h2>Em qual talhão a carga foi feita?</h2>
+    <p class="ajuda-passo">{% if carga.avulsa %}Nota fora do SGF: escolha o talhão do inventário da fazenda.{% if avulsa_aprova %} Vai para aprovação do administrador.{% endif %}{% else %}O talhão do SGF já vem marcado. Se for outro, vai para aprovação.{% endif %}</p>
+    <div class="talhoes" role="radiogroup" aria-label="Talhão">
+      {% for t in talhoes %}{% if not t.bloqueado or t.codigo == carga.talhao_sgf %}
+      <div class="talhao-op">
+        <input type="radio" name="talhao" id="t-{{ t.codigo }}" value="{{ t.codigo }}"
+               {% if t.codigo == escolhido %}checked{% endif %}
+               data-sgf="{% if carga.avulsa or t.codigo == carga.talhao_sgf %}1{% endif %}">
+        <label for="t-{{ t.codigo }}">
+          <span class="cod">{{ t.codigo }}</span>
+          <span class="info">
+            {% if t.codigo == carga.talhao_sgf %}<span class="selo selo-blue">SGF</span>{% endif %}
+            {% if t.bloqueado %}<span class="selo selo-red">Bloqueado</span>
+            {% elif t.saldo_ate_bloqueio_m3 is not None %}<span class="m3">{{ t.saldo_ate_bloqueio_m3|num:0 }} m³</span>
+            {% else %}sem limite{% endif %}
+          </span>
+        </label>
+      </div>
+      {% endif %}{% endfor %}
+    </div>
+    <div class="aviso-talhao" id="aviso-diferente" role="status" hidden>{% icone "alerta" %}
+      <span>Diferente do SGF ({{ carga.talhao_sgf }}). A carga vai para aprovação do administrador.</span></div>
+    {% if bloqueados %}
+    <details class="bloqueados">
+      <summary>{% icone "cadeado" 20 %} Ver talhões bloqueados ({{ bloqueados|length }})</summary>
+      <div class="lista-bloq">{% for t in bloqueados %}<span>{% icone "cadeado" 16 %} {{ t.codigo }}</span>{% endfor %}</div>
+      <p class="muted pequeno">Chegaram ao limite de transporte: não podem ser escolhidos.</p>
+    </details>
+    {% endif %}
+    <div class="campo" id="campo-motivo">
+      <label for="observacao"><span id="rot-obs">Observação (opcional)</span><span id="obrigatorio" class="erro" hidden>Por que o talhão é outro? (obrigatório)</span></label>
+      <textarea name="observacao" id="observacao" maxlength="500">{{ observacao }}</textarea>
+    </div>
+  </section>
+
+  <div class="rodape-fixo">
+    <button type="button" class="btn btn-primario btn-grande" id="btn-continuar" hidden>Continuar</button>
+    <button class="btn btn-primario btn-grande" type="submit" id="btn-enviar">Confirmar talhão</button>
+    <button type="button" class="btn btn-link" id="btn-voltar-placa" hidden>Voltar para a placa</button>
+  </div>
+  </fieldset>
+</form>
+
+<div class="camera" id="camera-placa" hidden role="dialog" aria-modal="true" aria-label="Foto da placa do caminhão">
+  <video id="camera-placa-video" playsinline muted></video>
+  <div class="camera-mira mira-placa" aria-hidden="true"></div>
+  <div class="camera-barra">
+    <span id="camera-placa-status">Enquadre o caminhão com a placa visível e toque em Capturar.</span>
+    <button type="button" class="btn" id="camera-placa-luz" aria-pressed="false" hidden>Flash</button>
+    <button type="button" class="btn" id="camera-placa-fechar">Fechar</button>
+  </div>
+  <button type="button" class="camera-disparo" id="camera-placa-capturar" aria-label="Capturar foto">Capturar</button>
+</div>
+<script src="{% estatico 'progresso_envio.js' %}"></script>
+<script src="{% estatico 'qualidade_foto.js' %}"></script>
+<script src="{% estatico 'foto_placa.js' %}"></script>
+<script src="{% estatico 'caminhao_logbio.js' %}"></script>
+{{ programados|json_script:"logbio-dados" }}
+<script>
+  CaminhaoLogbio.mostrar(document.getElementById('logbio'),
+    JSON.parse(document.getElementById('logbio-dados').textContent), document.getElementById('placa'));
+</script>
+
+<script>
+  (function () {
+    // Sem câmera ao vivo (sem HTTPS): o botão grande abre a câmera do celular.
+    if (document.getElementById('btn-foto').hidden) {
+      document.getElementById('alvo-nativo').hidden = false;
+      document.getElementById('link-nativo').hidden = true;
+    }
+
+    // Talhão diferente do SGF: aviso amarelo, botão "Enviar para aprovação" e
+    // observação obrigatória (o servidor também confere).
+    const btn = document.getElementById('btn-enviar');
+    const obs = document.getElementById('observacao');
+    function atualizar() {
+      const r = document.querySelector('input[name=talhao]:checked');
+      const diferente = !!(r && !r.dataset.sgf);
+      btn.textContent = diferente ? 'Enviar para aprovação' : (r ? `Confirmar talhão ${r.value}` : 'Confirmar talhão');
+      btn.classList.toggle('btn-amarelo', diferente);
+      btn.classList.toggle('btn-primario', !diferente);
+      obs.required = diferente;
+      document.getElementById('obrigatorio').hidden = !diferente;
+      document.getElementById('rot-obs').hidden = diferente;
+      document.getElementById('aviso-diferente').hidden = !diferente;
+    }
+    document.querySelectorAll('input[name=talhao]').forEach(r => r.addEventListener('change', atualizar));
+    atualizar();
+
+    // Passos: 1. Placa → 2. Talhão. Só leitura: tudo aberto, sem passos.
+    const form = document.getElementById('form-apontar');
+    if (form.querySelector('fieldset').disabled) return;
+    const passoPlaca = document.getElementById('passo-placa');
+    const passoTalhao = document.getElementById('passo-talhao');
+    const continuar = document.getElementById('btn-continuar');
+    const voltar = document.getElementById('btn-voltar-placa');
+    const passos = document.getElementById('passos');
+    const exige = document.getElementById('bloco-foto').dataset.exige === '1';
+    const placa = document.getElementById('placa');
+    const fotoId = document.getElementById('foto_id');
+    const status = document.getElementById('foto-status');
+    passos.hidden = false;
+    function ir(n, rolar) {
+      passoPlaca.hidden = n !== 1;
+      passoTalhao.hidden = n !== 2;
+      continuar.hidden = n !== 1;
+      btn.hidden = n !== 2;
+      voltar.hidden = n !== 2;
+      passos.querySelectorAll('li').forEach(li => {
+        const k = +li.dataset.n;
+        li.className = k < n ? 'feito' : (k === n ? 'atual' : '');
+      });
+      if (rolar) window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+    continuar.addEventListener('click', () => {
+      if (exige && !fotoId.value) {
+        status.textContent = 'Tire a foto da placa para continuar.';
+        status.className = 'status-foto erro';
+        return;
+      }
+      if (!placa.checkValidity()) { placa.reportValidity(); return; }
+      ir(2, true);
+    });
+    voltar.addEventListener('click', () => ir(1, true));
+    // Voltou do servidor (ex.: faltou a observação) com a placa pronta: segue no talhão.
+    ir(placa.value && (fotoId.value || !exige) ? 2 : 1, false);
+  })();
+</script>
+{% endblock %}

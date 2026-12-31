@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block titulo %}Contestações{% endblock %}
+{% block conteudo %}
+<h1>Contestações abertas</h1>
+<p class="subtitulo">Responda aqui. Se o relatório precisar de correção, corrija no desktop e publique de novo: a versão nova substitui esta.</p>
+{% for c in contestacoes %}
+<div class="card">
+  <div><b>{{ c.documento.fornecedor.nome }}</b> — <a href="{% url 'relatorios:documento' c.documento.pk %}">{{ c.documento.get_tipo_display }} {{ c.documento.rotulo_competencia }} v{{ c.documento.versao }}</a>
+    {% if not c.documento.ativo %}<span class="pill SUBSTITUIDO">já substituído</span>{% endif %}</div>
+  <div class="pequeno muted">{{ c.autor.get_full_name|default:c.autor.email }} em {{ c.criado_em|date:"d/m/Y H:i" }}</div>
+  <div style="white-space:pre-line;margin:8px 0">{{ c.texto }}</div>
+  <form method="post" action="{% url 'relatorios:responder' c.pk %}">{% csrf_token %}
+    <div class="campo"><textarea name="resposta" required placeholder="Resposta ao fornecedor"></textarea></div>
+    <button class="btn btn-primario btn-pequeno" type="submit">Responder</button>
+  </form>
+</div>
+{% empty %}
+<div class="card">Nenhuma contestação aberta.</div>
+{% endfor %}
+{% endblock %}

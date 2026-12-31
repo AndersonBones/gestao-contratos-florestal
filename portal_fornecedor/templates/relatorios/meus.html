@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block titulo %}Meus relatórios{% endblock %}
+{% block conteudo %}
+<div class="cabecalho">
+  <div>
+    <h1>Relatórios de {{ fornecedor.nome }}</h1>
+    <p class="subtitulo" style="margin:0">BP {{ fornecedor.bp }}{% if fornecedor.documento %} · {{ fornecedor.documento_formatado }}{% endif %}</p>
+  </div>
+</div>
+
+{% if docs_pendentes %}
+<div class="msg warning">
+  {{ docs_pendentes|length }} documento{{ docs_pendentes|length|pluralize }} esperando você:
+  {% for d in docs_pendentes %}<a href="{% url 'relatorios:documento' d.pk %}">{{ d.get_tipo_display }} de {{ d.rotulo_competencia }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}.
+</div>
+{% endif %}
+
+<details class="card">
+  <summary><b>Como assinar um relatório</b></summary>
+  <ol class="passos" style="margin-top:10px">
+    <li>Abra o relatório e confira os números.</li>
+    <li>Baixe o PDF e assine com o certificado digital (ICP-Brasil) da empresa ou do representante, no programa que
+      você já usa (Adobe Acrobat/Reader, Assinador SERPRO, o programa do token…). <b>Não edite nem “imprima em PDF”</b>:
+      assine o arquivo baixado.</li>
+    <li>Volte ao relatório e envie o PDF assinado. O portal confere na hora.</li>
+    <li>Algo não confere? Use “Não concordo” e explique: a equipe da FS responde aqui.</li>
+  </ol>
+</details>
+
+{% for comp, m in meses.items %}
+<section class="card mes">
+  <h2>{{ m.rotulo }} {% if m.pendentes %}<span class="pill DISPONIVEL">{{ m.pendentes }} pendente{{ m.pendentes|pluralize }}</span>{% endif %}</h2>
+  {% for d in m.ativos %}
+  <div class="doc {% if d.pendente %}pendente{% endif %}">
+    <div>
+      <div class="titulo">{{ d.get_tipo_display }}{% if d.recorte %} · {{ d.recorte }}{% endif %}</div>
+      <div class="pequeno muted">{% if d.exige_assinatura %}Pede assinatura{% else %}Para conhecimento{% endif %}
+        · publicado em {{ d.publicado_em|date:"d/m/Y" }}{% if d.versao > 1 %} · versão {{ d.versao }}{% endif %}</div>
+    </div>
+    <div class="acoes">
+      <span class="pill {{ d.pill.0 }}">{{ d.pill.1 }}</span>
+      <a class="btn btn-pequeno btn-primario" href="{% url 'relatorios:documento' d.pk %}">Abrir</a>
+    </div>
+  </div>
+  {% endfor %}
+  {% if m.antigos %}
+  <details class="pequeno" style="margin-top:8px"><summary>Versões anteriores ({{ m.antigos|length }})</summary>
+    {% for d in m.antigos %}
+    <div><a href="{% url 'relatorios:documento' d.pk %}">{{ d.get_tipo_display }} v{{ d.versao }}</a>
+      — {{ d.publicado_em|date:"d/m/Y" }}, substituída em {{ d.substituido_em|date:"d/m/Y" }}</div>
+    {% endfor %}
+  </details>
+  {% endif %}
+</section>
+{% empty %}
+<div class="card">Nenhum relatório publicado ainda. Quando a FS fechar o mês, os relatórios aparecem aqui.</div>
+{% endfor %}
+{% endblock %}

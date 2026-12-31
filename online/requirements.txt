@@ -1,0 +1,15 @@
+# Aplicação online (servidor). Em desenvolvimento basta o Django.
+Django==5.1.4
+gunicorn==23.0.0
+whitenoise==6.8.2
+psycopg[binary]==3.2.3
+# Foto da placa (apontamento): leitura da placa e carimbo de GPS/data na foto
+fast-alpr==0.4.0
+onnxruntime==1.32.0
+Pillow==12.3.0
+# Leitura do ticket de descarga pela foto (OCR local; modelos em descarga/modelos/)
+rapidocr==3.10.0
+# Comprovante em PDF: lê a 1ª página como imagem
+pypdfium2==5.15.2
+# Excel do dashboard e da abertura do talhão (operacao/exportar.py)
+openpyxl==3.1.5

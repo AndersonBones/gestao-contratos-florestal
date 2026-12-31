@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% load formato %}
+{% block titulo %}Apontamentos da equipe{% endblock %}
+{% block conteudo %}
+<h1>Apontamentos da equipe</h1>
+{% include "apontamento/_abas.html" with aba="apontados" %}
+<p class="muted pequeno" style="margin-top:-6px">Os apontamentos de todos os operadores nas fazendas sob sua responsabilidade.
+  O talhão filtra pelo apontado ou pelo do SGF. Os registros automáticos de notas entregues antes do apontamento ficam de fora.</p>
+
+<form class="filtros" method="get">
+  <select name="operador" aria-label="Operador" onchange="this.form.submit()">
+    <option value="">Operador: todos</option>
+    {% for u in operadores %}<option value="{{ u.pk }}" {% if operador == u.pk|stringformat:"d" %}selected{% endif %}>{{ u.get_full_name|default:u.username }}</option>{% endfor %}
+  </select>
+  <label class="filtro-data">De
+    <input type="date" name="de" value="{{ de }}" max="{{ hoje }}" onchange="this.form.submit()"></label>
+  <label class="filtro-data">Até
+    <input type="date" name="ate" value="{{ ate }}" max="{{ hoje }}" onchange="this.form.submit()"></label>
+  <input type="text" name="talhao" value="{{ talhao }}" placeholder="Talhão" aria-label="Talhão" maxlength="30"
+         style="width:96px;text-transform:uppercase" onchange="this.form.submit()">
+  <select name="fazenda" aria-label="Fazenda" onchange="this.form.submit()">
+    <option value="">Fazenda: todas</option>
+    {% for f in fazendas %}<option value="{{ f.jur_id }}" {% if fazenda == f.jur_id|stringformat:"d" %}selected{% endif %}>{{ f.nome }}</option>{% endfor %}
+  </select>
+  <select name="situacao" onchange="this.form.submit()" aria-label="Situação">
+    <option value="">Situação: todas</option>
+    {% for k, r in situacoes %}<option value="{{ k }}" {% if situacao == k %}selected{% endif %}>{{ r }}</option>{% endfor %}
+  </select>
+  <noscript><button class="btn" type="submit">Filtrar</button></noscript>
+</form>
+<div class="filtros" style="margin-top:-4px">
+  <span class="muted pequeno rotulo-periodo">Período:</span>
+  <a class="btn" href="?de={{ hoje }}&ate={{ hoje }}{% if operador %}&operador={{ operador }}{% endif %}{% if talhao %}&talhao={{ talhao|urlencode }}{% endif %}{% if fazenda %}&fazenda={{ fazenda }}{% endif %}{% if situacao %}&situacao={{ situacao }}{% endif %}">Hoje</a>
+  <a class="btn" href="?de={{ sete_dias }}&ate={{ hoje }}{% if operador %}&operador={{ operador }}{% endif %}{% if talhao %}&talhao={{ talhao|urlencode }}{% endif %}{% if fazenda %}&fazenda={{ fazenda }}{% endif %}{% if situacao %}&situacao={{ situacao }}{% endif %}">7 dias</a>
+  <a class="btn" href="?de={{ inicio_mes }}&ate={{ hoje }}{% if operador %}&operador={{ operador }}{% endif %}{% if talhao %}&talhao={{ talhao|urlencode }}{% endif %}{% if fazenda %}&fazenda={{ fazenda }}{% endif %}{% if situacao %}&situacao={{ situacao }}{% endif %}">Este mês</a>
+  {% if filtros %}<a class="btn" href="?">Limpar</a>{% endif %}
+</div>
+
+<div class="card">
+  <h2>Por operador</h2>
+  {% if resumo %}
+  <div class="rolagem">
+  <table class="tab" id="resumo-operadores">
+    <thead><tr>
+      <th class="esq">Operador</th><th>Apontamentos</th><th>Confirmados</th><th>Aguardando aprovação</th>
+      <th>Aprovados</th><th>Reprovados</th><th title="Talhão apontado diferente do talhão do SGF">Talhão diferente do SGF</th><th>Volume NF (m³)</th>
+    </tr></thead>
+    <tbody>
+    {% for r in resumo %}
+    <tr>
+      <td class="esq"><a href="?operador={{ r.operador_id }}{% if de %}&de={{ de }}{% endif %}{% if ate %}&ate={{ ate }}{% endif %}{% if talhao %}&talhao={{ talhao|urlencode }}{% endif %}{% if fazenda %}&fazenda={{ fazenda }}{% endif %}{% if situacao %}&situacao={{ situacao }}{% endif %}">{{ r.nome }}</a></td>
+      <td>{{ r.total }}</td><td>{{ r.confirmados }}</td>
+      <td>{% if r.pendentes %}<span class="selo selo-amber">{{ r.pendentes }}</span>{% else %}0{% endif %}</td>
+      <td>{{ r.aprovados }}</td><td>{{ r.reprovados }}</td><td>{{ r.talhao_diferente }}</td>
+      <td>{{ r.volume_m3|num }}</td>
+    </tr>
+    {% endfor %}
+    {% if resumo|length > 1 %}
+    <tr class="grupo">
+      <td class="esq">Total</td><td>{{ total.total }}</td><td>{{ total.confirmados }}</td><td>{{ total.pendentes }}</td>
+      <td>{{ total.aprovados }}</td><td>{{ total.reprovados }}</td><td>{{ total.talhao_diferente }}</td><td>{{ total.volume_m3|num }}</td>
+    </tr>
+    {% endif %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p class="muted">Nenhum apontamento{% if filtros %} com esse filtro{% endif %}.</p>
+  {% endif %}
+</div>
+
+<div class="muted pequeno" style="margin-bottom:6px">{{ pagina.paginator.count }} apontamento(s)</div>
+{% include "apontamento/_tabela.html" %}
+{% include "apontamento/_paginacao.html" %}
+{% endblock %}

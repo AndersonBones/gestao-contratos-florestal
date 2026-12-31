@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block titulo %}Link de acesso{% endblock %}
+{% block conteudo %}
+<a href="{% url 'acessos:usuarios' %}" class="pequeno">← Acessos</a>
+<h1 style="margin-top:6px">{% if primeiro %}Convite de primeiro acesso{% else %}Link de nova senha{% endif %}</h1>
+<div class="card" style="max-width:760px">
+  <p><b>{{ alvo.get_full_name|default:alvo.username }}</b> · login <b>{{ alvo.username }}</b></p>
+
+  {% if enviado %}
+  <div class="msg success" role="status">Link enviado para {{ alvo.email }}.</div>
+  {% else %}
+  <div class="msg warning" role="status">E-mail não enviado: {{ motivo }} Mande o link abaixo pelo WhatsApp ou copie e envie.</div>
+  {% endif %}
+
+  <div class="campo"><label for="link-acesso">Link {% if primeiro %}para criar a senha{% else %}para a nova senha{% endif %}</label>
+    <input type="text" id="link-acesso" value="{{ link }}" readonly style="width:100%" onclick="this.select()">
+    <div class="ajuda">Vale por {{ dias }} dia(s) e uma vez só. É pessoal: quem abrir cria a senha deste usuário.
+      {% if not primeiro %}Até ele usar, a senha atual continua valendo.{% endif %}</div>
+  </div>
+  <div class="acoes" style="display:flex;gap:8px;flex-wrap:wrap">
+    <button class="btn" type="button" id="btn-copiar">Copiar link</button>
+    {% if whatsapp %}<a class="btn btn-primario" href="{{ whatsapp }}" target="_blank" rel="noopener">Enviar pelo WhatsApp</a>
+    {% else %}<span class="ajuda" style="align-self:center">Sem celular no cadastro: o botão do WhatsApp aparece quando houver.</span>{% endif %}
+    <a class="btn" href="{% url 'acessos:usuarios' %}">Concluir</a>
+  </div>
+</div>
+<script>
+  document.getElementById('btn-copiar').addEventListener('click', function () {
+    const campo = document.getElementById('link-acesso');
+    const ok = () => { this.textContent = 'Copiado ✓'; };
+    if (navigator.clipboard) navigator.clipboard.writeText(campo.value).then(ok, () => { campo.select(); document.execCommand('copy'); ok(); });
+    else { campo.select(); document.execCommand('copy'); ok(); }
+  });
+</script>
+{% endblock %}

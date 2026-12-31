@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block titulo %}Assinaturas em análise{% endblock %}
+{% block conteudo %}
+<h1>Assinaturas em análise</h1>
+<p class="subtitulo">PDFs assinados que o portal não pôde aceitar sozinho. Abra o PDF assinado, confira e decida.</p>
+{% for a in assinaturas %}
+<div class="card">
+  <div class="cabecalho" style="margin-bottom:6px">
+    <div><b>{{ a.documento.fornecedor.nome }}</b> — <a href="{% url 'relatorios:documento' a.documento.pk %}">{{ a.documento.get_tipo_display }} {{ a.documento.rotulo_competencia }} v{{ a.documento.versao }}</a>
+      <div class="pequeno muted">Enviado por {{ a.enviado_por.email }} em {{ a.enviado_em|date:"d/m/Y H:i" }}</div></div>
+    <a class="btn btn-pequeno" href="{% url 'relatorios:arquivo_assinado' a.pk %}">PDF assinado</a>
+  </div>
+  <div class="msg warning" style="margin-bottom:8px">{{ a.motivo }}</div>
+  <div class="pequeno">Assinado por: <b>{{ a.signatario_nome|default:"não identificado" }}</b>
+    {% if a.signatario_cnpj %} · CNPJ {{ a.signatario_cnpj }}{% endif %}{% if a.signatario_cpf %} · CPF {{ a.signatario_cpf }}{% endif %}
+    · cadastro do fornecedor: {{ a.documento.fornecedor.documento_formatado|default:"sem CNPJ/CPF" }}
+    {% if a.emissor %}<div class="muted">Emissor: {{ a.emissor }}</div>{% endif %}</div>
+  <form method="post" action="{% url 'relatorios:decidir' a.pk %}" class="acoes" style="margin-top:10px">{% csrf_token %}
+    <input type="text" name="motivo" placeholder="Observação (obrigatória para reprovar — o fornecedor lê)" style="flex:1;min-width:240px">
+    <button class="btn btn-primario btn-pequeno" name="decisao" value="aprovar">Aprovar</button>
+    <button class="btn btn-perigo btn-pequeno" name="decisao" value="reprovar">Reprovar</button>
+  </form>
+</div>
+{% empty %}
+<div class="card">Nenhuma assinatura esperando análise.</div>
+{% endfor %}
+{% endblock %}

@@ -1,0 +1,14 @@
+{# Paginação que mantém os filtros (dict `filtros`). #}
+{% if pagina.paginator.num_pages > 1 %}
+<div class="paginacao">
+  {% if pagina.has_previous %}
+  <a class="btn" href="?{% for k, v in filtros.items %}{{ k }}={{ v|urlencode }}&{% endfor %}pagina=1" aria-label="Primeira página">«</a>
+  <a class="btn" href="?{% for k, v in filtros.items %}{{ k }}={{ v|urlencode }}&{% endfor %}pagina={{ pagina.previous_page_number }}">Anterior</a>
+  {% endif %}
+  <span class="muted pequeno">Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span>
+  {% if pagina.has_next %}
+  <a class="btn" href="?{% for k, v in filtros.items %}{{ k }}={{ v|urlencode }}&{% endfor %}pagina={{ pagina.next_page_number }}">Próxima</a>
+  <a class="btn" href="?{% for k, v in filtros.items %}{{ k }}={{ v|urlencode }}&{% endfor %}pagina={{ pagina.paginator.num_pages }}" aria-label="Última página">»</a>
+  {% endif %}
+</div>
+{% endif %}

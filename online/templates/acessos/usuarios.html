@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block titulo %}Acessos{% endblock %}
+{% block conteudo %}
+<div class="cabecalho">
+  <h1>Acessos e responsabilidades</h1>
+  {% if pode_editar %}<a class="btn btn-primario" href="{% url 'acessos:novo' %}">Novo usuário</a>
+  {% else %}<span class="selo selo-gray">Somente leitura</span>{% endif %}
+</div>
+
+<div class="card rolagem">
+  <h2>Usuários</h2>
+  <table class="tab tab-cartoes">
+    <thead><tr><th class="esq">Nome</th><th class="esq">Login</th><th class="esq">Perfil</th>
+      <th class="esq">Abas (acesso)</th><th class="esq">Fazendas</th><th class="esq">Situação</th><th></th></tr></thead>
+    <tbody>
+    {% for p in perfis %}
+    <tr>
+      <td class="esq titulo-cartao" data-label="Nome">{{ p.usuario.get_full_name|default:p.usuario.username }}</td>
+      <td class="esq" data-label="Login">{{ p.usuario.username }}</td>
+      <td class="esq" data-label="Perfil">{{ p.get_papel_display }}</td>
+      <td class="esq" data-label="Abas" style="white-space:normal;min-width:200px">{{ p.resumo_abas }}</td>
+      <td class="esq" data-label="Fazendas" style="white-space:normal">{% if p.transportadora %}<span class="muted">Transportadora:</span> {{ p.rotulos_transportadoras|join:", "|default:"—" }}{% elif p.todas_fazendas %}Todas{% else %}{% for f in p.fazendas.all %}{{ f.nome }}{% if not forloop.last %}, {% endif %}{% empty %}<span class="muted">nenhuma</span>{% endfor %}{% endif %}</td>
+      <td class="esq" data-label="Situação">{% if p.usuario.is_active and p.aguardando_senha %}<span class="selo selo-amber" title="Ainda não criou a senha pelo link">Aguardando 1º acesso</span>{% elif p.usuario.is_active %}<span class="selo selo-green">Ativo</span>{% else %}<span class="selo selo-gray">Inativo</span>{% endif %}</td>
+      <td data-label="">{% if p.editavel %}<a class="btn" href="{% url 'acessos:editar' p.usuario.pk %}">Editar</a>{% endif %}</td>
+    </tr>
+    {% empty %}
+    <tr><td class="esq muted" colspan="7">Nenhum usuário.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<div class="card rolagem">
+  <h2>Responsabilidades por fazenda</h2>
+  <p class="muted pequeno" style="margin-top:-6px">Os administradores respondem por todas as fazendas: recebem a notificação e aprovam
+    os apontamentos em talhão diferente do SGF ({% for p in admins %}{{ p.usuario.get_full_name|default:p.usuario.username }}{% if not forloop.last %}, {% endif %}{% empty %}nenhum administrador ativo{% endfor %}).
+    Operador com escrita em Aprovações também recebe e aprova, nas fazendas dele.</p>
+  <table class="tab tab-cartoes">
+    <thead><tr><th class="esq">Fazenda</th><th class="esq">Operadores</th></tr></thead>
+    <tbody>
+    {% for m in matriz %}
+    <tr>
+      <td class="esq titulo-cartao" data-label="Fazenda">{{ m.fazenda.nome }} <span class="muted">({{ m.fazenda.numero_jur }})</span></td>
+      <td class="esq" data-label="Operadores" style="white-space:normal">{% for p in m.operadores %}{{ p.usuario.get_full_name|default:p.usuario.username }}{% if not forloop.last %}, {% endif %}{% empty %}<span class="selo selo-amber">sem operador</span>{% endfor %}</td>
+    </tr>
+    {% empty %}
+    <tr><td class="esq muted" colspan="2">Nenhuma fazenda recebida do app desktop ainda.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

@@ -1,0 +1,6 @@
+{% if a.placa %}<b style="letter-spacing:.06em">{{ a.placa }}</b>{% if a.placa_corrigida %} <span class="selo selo-amber" title="A foto leu {{ a.placa_lida }}; o operador corrigiu">corrigida</span>{% endif %}{% else %}—{% endif %}
+{% with f=a.foto_placa %}{% if f %}
+<div class="pequeno"><a href="{% url 'apontamento:ver_foto' f.pk %}" target="_blank" rel="noopener">foto</a> ·
+  {% if f.tem_localizacao %}<a href="{{ f.link_mapa }}" target="_blank" rel="noopener" title="± {{ f.precisao_m|floatformat:0 }} m">mapa</a>{% else %}<span class="selo selo-amber" title="A foto foi tirada sem a localização do celular">sem localização</span>{% endif %}
+  <span class="muted">· {{ f.recebida_em|date:"d/m H:i:s" }}</span>{% if f.flash %} <span class="muted">· flash</span>{% endif %}</div>
+{% endif %}{% endwith %}

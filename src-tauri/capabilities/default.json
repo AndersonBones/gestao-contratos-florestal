@@ -1,0 +1,20 @@
+{
+  "identifier": "default",
+  "description": "Origem LOCAL: a página bootstrap do app instalado (que chama start_backend) e, em dev, a própria página do Django (devUrl conta como local só em dev). A mesma página servida pelo Django no app instalado é REMOTA — ver remoto.json.",
+  "windows": [
+    "main",
+    "cogs-espelho",
+    "custos-entrada-espelho"
+  ],
+  "permissions": [
+    "core:default",
+    "dialog:default",
+    "core:webview:allow-create-webview-window",
+    "core:window:allow-close",
+    "core:window:allow-set-focus",
+    "core:webview:allow-set-webview-zoom",
+    "allow-start-backend",
+    "allow-save-file",
+    "allow-print-pdf"
+  ]
+}

@@ -1,0 +1,71 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+env/
+
+# Django
+*.db
+*.db-shm
+*.db-wal
+# Copias manuais do banco: `*.db` nao pega, porque o sufixo vem DEPOIS
+# da extensao (biomassa.db.bak-20260930-214151). Sao 166 MB cada — o
+# GitHub recusa arquivo acima de 100 MB.
+*.db.bak-*
+media/uploads/
+# Fotos reais de placas (teste do leitor; têm placa e localização)
+media/Placas/
+# Planilhas e backups reais (exports do SAP, contatos, preços de frete):
+# dados da empresa, nunca vão para o git.
+/media/
+core/static/zcp015.xlsx
+backups/
+# Sessão dos robôs (login dos sistemas) e configurações locais
+*_navegador/
+.claude/settings.local.json
+.env
+
+# Tauri / Rust
+src-tauri/target/
+src-tauri/gen/
+
+# Node
+node_modules/
+
+# PyInstaller
+build/
+dist/
+*.zip
+
+# Instaladores gerados (Biomassa_x.y.z_x64-setup.exe) — binário grande,
+# nunca vai pro git, só fica local/compartilhado por fora.
+instaladores/
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Aplicacao online (online/): banco de dev e estaticos coletados
+online/staticfiles/
+# Configuracao da ponte com a aplicacao online (tem a chave)
+ponte_online.json
+# Fotos das placas da aplicacao online (dev)
+online/media/
+# Certificado autoassinado do teste no celular (rodar_celular)
+online/.cert/
+# Instaladores guardados fora do src-tauri/target
+Biomassa_*_x64-setup.exe
+# Pacotes do Portal para o servidor (online/deploy/empacotar.py)
+online/deploy/pacotes/
+# Portal do Fornecedor (portal_fornecedor/): PDFs de dev, estaticos, pacotes
+portal_fornecedor/media/
+portal_fornecedor/staticfiles/
+portal_fornecedor/emails_dev/
+portal_fornecedor/deploy/pacotes/
+portal_fornecedor/relatorios/raizes_icp/*.crt
+# Configuracao da ponte com o Portal do Fornecedor (tem a chave)
+portal_fornecedor.json
